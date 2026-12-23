@@ -36,15 +36,27 @@ static void test_wm_only(void)
 }
 
 /* An environment that claims GNOME but has no GNOME session manager must not
- * be trusted to close applications. */
+ * be trusted to close applications. A window manager may really be running
+ * (CI, developer machine), so only the GNOME claim has to be rejected. */
 static void test_unverified_not_trusted(void)
 {
+    g_unsetenv("NEMA_DESKTOP");
+    g_unsetenv("XDG_SESSION_DESKTOP");
+    g_unsetenv("DESKTOP_SESSION");
+    g_unsetenv("SWAYSOCK");
+    g_unsetenv("I3SOCK");
     g_setenv("XDG_CURRENT_DESKTOP", "GNOME", TRUE);
     g_setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus", TRUE);
+
     NemaDesktop d;
     nema_desktop_detect(&d);
-    g_assert_false(d.verified);
-    g_assert_false(d.has_session_mgr);
+    g_test_message("id=%s source=%s", nema_desktop_name(d.id), d.source);
+
+    if (d.id == NEMA_DE_GNOME) {
+        g_assert_false(d.verified);
+        g_assert_false(d.has_session_mgr);
+    }
+    g_assert_false(d.gnome_compatible);
     nema_desktop_clear(&d);
 }
 
