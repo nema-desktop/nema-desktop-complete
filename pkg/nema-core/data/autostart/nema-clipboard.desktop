@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard history
+Exec=nema-clipboard daemon
+TryExec=nema-clipboard
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=clipboard
+X-Nema-Priority=10
+X-Nema-Phase=3
+X-Nema-Restart=true

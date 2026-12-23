@@ -1,0 +1,33 @@
+#!/bin/sh
+# nema-screenshot: take a screenshot with scrot.
+# Usage: nema-screenshot [full|area|window]
+# Files go to NEMA_SCREENSHOT_DIR (default ~/Pictures/Screenshots).
+
+set -u
+
+NEMA_CONF="${NEMA_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/nema}"
+NEMA_SCREENSHOT_DIR=""
+# shellcheck disable=SC1091
+[ -r "$NEMA_CONF/nema.conf" ] && . "$NEMA_CONF/nema.conf"
+dir="${NEMA_SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
+
+if ! command -v scrot >/dev/null 2>&1; then
+    command -v notify-send >/dev/null 2>&1 && notify-send -a Nema "Screenshot failed" "scrot is not installed."
+    echo "nema-screenshot: scrot is not installed" >&2
+    exit 1
+fi
+
+mkdir -p "$dir" || exit 1
+file="$dir/Nema_$(date '+%Y-%m-%d_%H-%M-%S').png"
+
+case "${1:-full}" in
+    full)   sleep 0.2; scrot "$file" ;;
+    area)   scrot --select --freeze "$file" ;;
+    window) scrot --focused "$file" ;;
+    *)      echo "Usage: nema-screenshot [full|area|window]" >&2; exit 2 ;;
+esac || exit 0   # cancelled selection
+
+[ -f "$file" ] || exit 0
+command -v xclip >/dev/null 2>&1 && xclip -selection clipboard -t image/png -i "$file"
+command -v notify-send >/dev/null 2>&1 && notify-send -a Nema "Screenshot saved" "$file"
+echo "$file"

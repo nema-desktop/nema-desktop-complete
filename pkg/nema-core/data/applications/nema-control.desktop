@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Power, Time and Devices
+Name[ar]=الطاقة والوقت والأجهزة
+Exec=nema-control
+TryExec=nema-control
+Icon=preferences-system
+Categories=Settings;System;
+Keywords=battery;lid;timezone;clock;network;bluetooth;printer;بطارية;وقت;

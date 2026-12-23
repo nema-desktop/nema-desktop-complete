@@ -1,0 +1,28 @@
+#!/bin/sh
+# nema-reset: back up the current Nema settings and restore the defaults.
+# Usage: nema-reset [--yes]
+
+set -u
+
+NEMA_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nema"
+backup="$NEMA_CONF.backup-$(date '+%Y%m%d-%H%M%S')"
+
+if [ "${1:-}" != "--yes" ] && [ "${1:-}" != "-y" ]; then
+    printf 'Back up %s to %s and restore the defaults? [y/N] ' "$NEMA_CONF" "$backup"
+    read -r answer
+    case "$answer" in y|Y|yes|YES) ;; *) echo "Cancelled."; exit 1 ;; esac
+fi
+
+if [ -d "$NEMA_CONF" ]; then
+    mv "$NEMA_CONF" "$backup" || exit 1
+    echo "Backup saved to $backup"
+fi
+
+nema-launch --prepare || exit 1
+echo "Defaults restored in $NEMA_CONF"
+
+# Reload the window manager if it is running in this session.
+if pgrep -u "$(id -u)" -x icewm >/dev/null 2>&1; then
+    icewm --restart >/dev/null 2>&1 &
+    echo "IceWM restarted. Log out and in again to apply the rest."
+fi

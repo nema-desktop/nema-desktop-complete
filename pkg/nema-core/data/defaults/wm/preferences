@@ -1,0 +1,68 @@
+# Nema Desktop window and taskbar defaults (~/.config/nema/wm/preferences).
+# Only keys supported by the window manager are used.
+
+# Focus: click to focus, like most desktops.
+ClickToFocus=1
+RaiseOnFocus=0
+ConfirmLogout=1
+
+# Start menu: only Nema's own menu plus the built-in "Logout..." submenu.
+ShowProgramsMenu=0
+ShowSettingsMenu=0
+ShowThemesMenu=0
+ShowFocusModeMenu=0
+ShowWindowList=0
+ShowHelp=0
+ShowRun=0
+ShowLogoutMenu=1
+ShowLogoutSubMenu=1
+LockCommand="nema-power lock"
+
+# Taskbar
+ShowTaskBar=1
+TaskBarAtTop=0
+TaskBarAutoHide=0
+TaskBarDoubleHeight=0
+# The Start button is the "Nema" button of the toolbar, which opens Nema Start.
+# To go back to the built-in Start button (the Nema wordmark), set
+# TaskBarShowStartMenu=1 here; the classic menu is always available with Ctrl+Alt+Esc.
+TaskBarShowStartMenu=0
+ShowMenuButtonIcon=0
+TaskBarShowWindowListMenu=0
+TaskBarShowShowDesktopButton=0
+KeySysMenu="Ctrl+Alt+Esc"
+KeySysShowDesktop="Super+d"
+TaskBarShowWorkspaces=1
+TaskBarShowWindows=1
+TaskBarShowAllWindows=0
+TaskBarShowWindowIcons=1
+TaskBarShowTray=1
+TaskBarShowClock=1
+TaskBarShowCollapseButton=0
+TaskBarShowMailboxStatus=0
+TaskBarShowCPUStatus=0
+TaskBarShowMEMStatus=0
+TaskBarShowNetStatus=0
+TaskBarShowAPMStatus=0
+TaskBarShowAPMAuto=1
+TaskBarUseMouseWheel=1
+TaskBarTaskGrouping=0
+TaskbarButtonWidthDivisor=4
+
+# Clock: 12-hour time, full date in the tooltip.
+TimeFormat="%I:%M %p"
+DateFormat="%A %d %B %Y"
+
+# Workspaces (short names fit the taskbar buttons)
+WorkspaceNames="1","2","3","4"
+PagerShowPreview=0
+
+# Window switcher (Alt+Tab)
+QuickSwitch=1
+QuickSwitchVertical=1
+QuickSwitchToMinimized=1
+
+# Desktop background (the Nema desktop icons draw over it; this covers sessions without them)
+DesktopBackgroundImage="/usr/share/backgrounds/nema/nema-default.png"
+DesktopBackgroundScaled=1
+DesktopBackgroundColor="#233448"

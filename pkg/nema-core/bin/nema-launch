@@ -1,0 +1,137 @@
+#!/bin/sh
+# nema-launch: Nema Desktop session launcher (the login session starts it).
+#
+# Keeps all Nema settings in ~/.config/nema (it never touches ~/.icewm),
+# prepares the environment, then starts IceWM using that private configuration.
+
+set -u
+
+NEMA_VERSION="1.7.0"
+NEMA_SHARE="${NEMA_SHARE:-/usr/share/nema-desktop}"
+NEMA_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nema"
+NEMA_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nema"
+
+usage() {
+    cat <<USAGE
+Usage: nema-launch [--prepare | --logout | --version | --help]
+
+  (no option)  start the Nema Desktop session
+  --prepare    create or update ~/.config/nema from the shipped defaults, then exit
+  --logout     end the running session of this user
+  --version    print the version
+USAGE
+}
+
+# install_default <shipped-file> <user-file>
+#   Missing user files are created. User files are never overwritten: after an
+#   upgrade, a changed default is saved next to them as <name>.nema-new.
+install_default() {
+    if [ ! -e "$2" ]; then
+        cp "$1" "$2"
+    elif [ "$OLD_VERSION" != "$NEMA_VERSION" ] && ! cmp -s "$1" "$2"; then
+        cp "$1" "$2.nema-new"
+    fi
+}
+
+prepare_config() {
+    mkdir -p "$NEMA_CONF/icewm" "$NEMA_CONF/autostart.d" "$NEMA_CACHE" || return 1
+    OLD_VERSION="$(cat "$NEMA_CONF/version" 2>/dev/null || true)"
+
+    for f in "$NEMA_SHARE"/defaults/icewm/*; do
+        [ -f "$f" ] && install_default "$f" "$NEMA_CONF/icewm/${f##*/}"
+    done
+    for name in nema.conf dunstrc picom.conf; do
+        [ -f "$NEMA_SHARE/defaults/$name" ] && install_default "$NEMA_SHARE/defaults/$name" "$NEMA_CONF/$name"
+    done
+
+    chmod 0755 "$NEMA_CONF/icewm/startup" 2>/dev/null
+    # After an upgrade: add the new default shortcuts to the user's keys file, drop a stale theme copy
+    # (also when a package update ships new shortcuts under the same version number)
+    KEYS_SUM="$(cksum <"$NEMA_SHARE/defaults/icewm/keys" 2>/dev/null || true)"
+    if { [ "$OLD_VERSION" != "$NEMA_VERSION" ] || [ "$KEYS_SUM" != "$(cat "$NEMA_CONF/.keys-sum" 2>/dev/null)" ]; } \
+       && command -v nema-fix >/dev/null 2>&1; then
+        NEMA_SHARE="$NEMA_SHARE" nema-fix --quiet && printf '%s\n' "$KEYS_SUM" >"$NEMA_CONF/.keys-sum"
+    fi
+    printf '%s\n' "$NEMA_VERSION" >"$NEMA_CONF/version"
+}
+
+case "${1:-}" in
+    -V|--version) echo "Nema Desktop $NEMA_VERSION"; exit 0 ;;
+    -h|--help)    usage; exit 0 ;;
+    --prepare)    prepare_config; exit $? ;;
+    --logout)     if pkill -TERM -u "$(id -u)" -x icewm-session; then exit 0; fi
+                  echo "nema-launch: no Nema session is running" >&2; exit 1 ;;
+    "")           ;;
+    *)            usage >&2; exit 2 ;;
+esac
+
+# Make sure a D-Bus session bus exists (needed by notifications, gsettings, Nema Files, ...).
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${NEMA_DBUS_WRAPPED:-}" ] \
+   && [ ! -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    NEMA_DBUS_WRAPPED=1
+    export NEMA_DBUS_WRAPPED
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+prepare_config || echo "nema-launch: could not prepare $NEMA_CONF" >&2
+
+# Keep the log of the current and the previous session.
+if [ -d "$NEMA_CACHE" ] && [ -w "$NEMA_CACHE" ]; then
+    [ -f "$NEMA_CACHE/session.log" ] && mv -f "$NEMA_CACHE/session.log" "$NEMA_CACHE/session.log.old"
+    exec >>"$NEMA_CACHE/session.log" 2>&1
+fi
+echo "=== Nema Desktop $NEMA_VERSION session started $(date '+%F %T') ==="
+
+# User settings (plain shell variables).
+NEMA_KBD_LAYOUTS=""
+NEMA_KBD_OPTIONS=""
+# shellcheck disable=SC1091
+. "$NEMA_SHARE/nema-env.sh" 2>/dev/null && nema_load_config "$NEMA_CONF"
+
+export NEMA_CONF NEMA_CACHE NEMA_SHARE
+export ICEWM_PRIVCFG="$NEMA_CONF/icewm"
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Nema:IceWM}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-nema-desktop}"
+
+# A component that provides the taskbar (the Nema panel) replaces IceWM's taskbar.
+# IceWM reads "prefoverride" after its preferences, so the taskbar is switched off
+# there, only while such a component is installed and not disabled.
+override="$NEMA_CONF/icewm/prefoverride"
+marker="# written by nema-session"
+if command -v nema-autostart >/dev/null 2>&1 && nema-autostart --provides taskbar; then
+    if [ ! -e "$override" ] || head -n 1 "$override" | grep -q "^$marker"; then
+        printf '%s: a Nema component provides the taskbar\nShowTaskBar=0\n' "$marker" >"$override"
+    fi
+    echo "taskbar: provided by a Nema component (IceWM taskbar hidden)"
+else
+    if [ -e "$override" ] && head -n 1 "$override" | grep -q "^$marker"; then rm -f "$override"; fi
+    echo "taskbar: IceWM's"
+fi
+
+# Basic X11 setup: solid background until the wallpaper loads, a normal cursor.
+if command -v xsetroot >/dev/null 2>&1; then
+    xsetroot -solid '#233448' -cursor_name left_ptr
+fi
+
+# Keyboard layouts (e.g. us,ar with Alt+Shift). Leave NEMA_KBD_LAYOUTS empty in
+# nema.conf to keep the system layout untouched.
+if [ -n "$NEMA_KBD_LAYOUTS" ] && command -v setxkbmap >/dev/null 2>&1; then
+    if [ -n "$NEMA_KBD_OPTIONS" ]; then
+        setxkbmap -layout "$NEMA_KBD_LAYOUTS" -option "$NEMA_KBD_OPTIONS"
+    else
+        setxkbmap -layout "$NEMA_KBD_LAYOUTS"
+    fi || echo "nema-launch: setxkbmap failed; the keyboard layout was left unchanged"
+fi
+
+# Let D-Bus activated services and systemd user units see the session environment.
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP ICEWM_PRIVCFG 2>/dev/null || true
+fi
+
+if ! command -v icewm-session >/dev/null 2>&1; then
+    echo "nema-launch: icewm-session not found; is the icewm package installed?"
+    exit 1
+fi
+
+exec icewm-session

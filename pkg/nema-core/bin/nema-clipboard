@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""nema-clipboard: text clipboard history (kept in memory only).  daemon | show"""
+import os
+import signal
+import sys
+
+PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), "nema-clipboard.pid")
+SECRET = "x-kde-passwordManagerHint"  # password managers mark secrets with this target
+
+
+class History:
+    def __init__(self, limit=30, max_chars=100000):
+        self.items, self.limit, self.max_chars = [], limit, max_chars
+
+    def add(self, text):
+        if not text or not text.strip() or len(text) > self.max_chars:
+            return
+        if text in self.items:
+            self.items.remove(text)
+        self.items.insert(0, text)
+        del self.items[self.limit:]
+
+
+def show():
+    try:
+        with open(PIDFILE) as f:
+            pid = int(f.read())
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            if b"nema-clipboard" not in f.read():
+                raise ValueError("stale pid file")
+        os.kill(pid, signal.SIGUSR1)
+    except (OSError, ValueError) as e:
+        print("nema-clipboard: the daemon is not running (%s)" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+def daemon():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+
+    history = History()
+    clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+
+    def changed(*_):
+        ok, targets = clip.wait_for_targets()
+        if ok and any(t.name() == SECRET for t in targets):
+            return
+        history.add(clip.wait_for_text())
+
+    def popup():
+        menu = Gtk.Menu()
+        for text in history.items:
+            item = Gtk.MenuItem(label=" ".join(text.split())[:60])
+            item.connect("activate", lambda _i, t=text: clip.set_text(t, -1))
+            menu.append(item)
+        if history.items:
+            clear = Gtk.MenuItem(label="مسح السجل" if os.environ.get("LANG", "").startswith("ar") else "Clear history")
+            clear.connect("activate", lambda _i: history.items.clear())
+            menu.append(Gtk.SeparatorMenuItem())
+            menu.append(clear)
+            menu.show_all()
+            menu.popup_at_pointer(None)
+            popup.menu = menu
+        return True
+
+    clip.connect("owner-change", changed)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, popup)
+    with open(PIDFILE, "w") as f:
+        f.write(str(os.getpid()))
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(daemon() if sys.argv[1:] == ["daemon"] else show())

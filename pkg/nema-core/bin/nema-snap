@@ -1,0 +1,138 @@
+#!/usr/bin/python3
+"""nema-snap: Windows-style window snapping for IceWM (keyboard driven).
+
+Usage: nema-snap ACTION [WINDOW_ID]
+  left right top bottom             halves of the screen
+  topleft topright bottomleft bottomright   quarters
+  center                            centered, 60% of the work area
+  maximize                          maximize (like Super+Up on Windows)
+  restore                           restore if maximized, otherwise minimize (Super+Down)
+  next-monitor prev-monitor         move to another monitor, same relative place
+Acts on the active window. Needs xdotool, xprop and icesh (ships with IceWM); xrandr is
+optional (multi-monitor). Default keys: Super+Left/Right/Up/Down, Super+Alt+Left/Right (top
+quarters), Super+Shift+Left/Right (bottom quarters), Super+Ctrl+Left/Right (other monitor).
+"""
+import re
+import subprocess
+import sys
+
+ACTIONS = ("left right top bottom topleft topright bottomleft bottomright center maximize "
+           "restore next-monitor prev-monitor").split()
+
+
+def snap_rect(action, area):
+    """Frame rectangle (x, y, w, h) inside area=(x, y, w, h) for a snap action."""
+    x, y, w, h = area
+    hw, hh = w // 2, h // 2
+    rects = {
+        "left": (x, y, hw, h), "right": (x + hw, y, w - hw, h),
+        "top": (x, y, w, hh), "bottom": (x, y + hh, w, h - hh),
+        "topleft": (x, y, hw, hh), "topright": (x + hw, y, w - hw, hh),
+        "bottomleft": (x, y + hh, hw, h - hh), "bottomright": (x + hw, y + hh, w - hw, h - hh),
+        "center": (x + w // 5, y + h // 5, w * 3 // 5, h * 3 // 5),
+    }
+    return rects[action]
+
+
+def intersect(a, b):
+    x0, y0 = max(a[0], b[0]), max(a[1], b[1])
+    x1, y1 = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
+    return (x0, y0, max(0, x1 - x0), max(0, y1 - y0))
+
+
+def parse_monitors(xrandr_text):
+    mons = []
+    for m in re.finditer(r"^\S+ connected (?:primary )?(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", xrandr_text, re.M):
+        w, h, x, y = (int(v) for v in m.groups())
+        mons.append((x, y, w, h))
+    mons.sort(key=lambda r: (r[0], r[1]))
+    return mons
+
+
+def pick_monitor(mons, frame):
+    cx, cy = frame[0] + frame[2] // 2, frame[1] + frame[3] // 2
+    for i, m in enumerate(mons):
+        if m[0] <= cx < m[0] + m[2] and m[1] <= cy < m[1] + m[3]:
+            return i
+    return 0
+
+
+def sh(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def ints(text):
+    return [int(v) for v in re.findall(r"-?\d+", text)]
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in ACTIONS:
+        print(__doc__)
+        return 2
+    action = argv[1]
+    win = argv[2] if len(argv) > 2 else sh("xdotool", "getactivewindow").strip()
+    if not win:
+        return 1
+    state = sh("xprop", "-id", win, "_NET_WM_STATE")
+    wtype = sh("xprop", "-id", win, "_NET_WM_WINDOW_TYPE")
+    if "DESKTOP" in wtype or "DOCK" in wtype or "FULLSCREEN" in state:
+        return 0  # never touch the desktop, a panel or a fullscreen window
+    maximized = "MAXIMIZED_HORZ" in state and "MAXIMIZED_VERT" in state
+
+    if action == "maximize":
+        if not maximized:
+            sh("icesh", "-w", win, "maximize")
+        return 0
+    if action == "restore":
+        if maximized:
+            sh("icesh", "-w", win, "restore")
+        else:
+            sh("icesh", "-w", win, "minimize")
+        return 0
+
+    ext = ints(sh("xprop", "-id", win, "_NET_FRAME_EXTENTS")) or [0, 0, 0, 0]
+    l, r, t, b = (ext + [0, 0, 0, 0])[:4]
+    geo = sh("xdotool", "getwindowgeometry", win)
+    pos = re.search(r"Position:\s*(-?\d+),(-?\d+)", geo)
+    size = re.search(r"Geometry:\s*(\d+)x(\d+)", geo)
+    if not pos or not size:
+        return 1
+    frame = (int(pos.group(1)) - l, int(pos.group(2)) - t,
+             int(size.group(1)) + l + r, int(size.group(2)) + t + b)
+
+    wa = ints(sh("xprop", "-root", "_NET_WORKAREA"))
+    workarea = tuple(wa[:4]) if len(wa) >= 4 else None
+    mons = parse_monitors(sh("xrandr", "--query"))
+    if not mons:
+        dg = ints(sh("xdotool", "getdisplaygeometry"))
+        mons = [(0, 0, dg[0], dg[1])] if len(dg) >= 2 else []
+    if not mons:
+        return 1
+    cur = pick_monitor(mons, frame)
+    if maximized:
+        sh("icesh", "-w", win, "restore")
+
+    if action in ("next-monitor", "prev-monitor"):
+        if len(mons) < 2:
+            return 0
+        new = (cur + (1 if action == "next-monitor" else -1)) % len(mons)
+        a_old = intersect(mons[cur], workarea) if workarea else mons[cur]
+        a_new = intersect(mons[new], workarea) if workarea else mons[new]
+        rx, ry = (frame[0] - a_old[0]) / max(1, a_old[2]), (frame[1] - a_old[1]) / max(1, a_old[3])
+        rw, rh = frame[2] / max(1, a_old[2]), frame[3] / max(1, a_old[3])
+        target = (a_new[0] + int(rx * a_new[2]), a_new[1] + int(ry * a_new[3]),
+                  min(a_new[2], int(rw * a_new[2])), min(a_new[3], int(rh * a_new[3])))
+    else:
+        area = intersect(mons[cur], workarea) if workarea else mons[cur]
+        target = snap_rect(action, area)
+
+    x, y, w, h = target
+    cw, ch = max(50, w - l - r), max(30, h - t - b)
+    subprocess.run(["xdotool", "windowsize", win, str(cw), str(ch), "windowmove", win, str(x), str(y)],
+                   capture_output=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

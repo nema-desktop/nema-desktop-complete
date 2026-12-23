@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal (Administrator)
+Name[ar]=الطرفية (مسؤول)
+Comment=A terminal with administrator rights
+Comment[ar]=طرفية بصلاحيات المسؤول
+Exec=nema-admin terminal
+TryExec=nema-admin
+Icon=utilities-terminal
+Terminal=false
+Categories=System;
+Keywords=root;sudo;admin;administrator;superuser;مسؤول;جذر;

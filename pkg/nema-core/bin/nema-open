@@ -1,0 +1,28 @@
+#!/bin/sh
+# nema-open: open the preferred application of a kind, Nema's own first.
+# Usage: nema-open {files|terminal|wallpaper|editor} [arguments...]
+# The file manager is always Nema Files. Override the terminal in ~/.config/nema/nema.conf with NEMA_TERMINAL.
+
+set -u
+NEMA_CONF="${NEMA_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/nema}"
+NEMA_TERMINAL=""
+NEMA_EDITOR=""
+# shellcheck disable=SC1091
+[ -r "$NEMA_CONF/nema.conf" ] && . "$NEMA_CONF/nema.conf"
+
+kind="${1:-}"
+[ $# -gt 0 ] && shift
+
+
+case "$kind" in
+    files)     command -v nema-files >/dev/null 2>&1 && exec nema-files "$@" ;;
+    terminal)  for p in $NEMA_TERMINAL hel-terminal xterm; do
+                   command -v "$p" >/dev/null 2>&1 && exec "$p" "$@"; done ;;
+    editor)    for p in $NEMA_EDITOR; do
+                   command -v "$p" >/dev/null 2>&1 && exec "$p" "$@"; done ;;
+    wallpaper) command -v nema-wallpaper >/dev/null 2>&1 && exec nema-wallpaper "$@" ;;
+    *)         echo "Usage: nema-open {files|terminal|editor|wallpaper} [arguments]" >&2; exit 2 ;;
+esac
+echo "nema-open: no program found for '$kind'" >&2
+command -v notify-send >/dev/null 2>&1 && notify-send -a Nema "Nema" "No program found for: $kind"
+exit 1

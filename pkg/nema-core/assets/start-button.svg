@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="30" viewBox="0 0 100 30">
+  <rect x="0.5" y="0.5" width="99" height="29" rx="7" fill="#2c4560" stroke="#58C2B2" stroke-opacity="0.55"/>
+  <rect x="4" y="4" width="22" height="22" rx="5.5" fill="#58C2B2"/>
+  <path d="M34 94V34h14l32 39V34h14v60H80L48 55v39z" fill="#ffffff" transform="translate(2.2 2.2) scale(0.2)"/>
+  <text x="33" y="21.5" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="bold" letter-spacing="0.6" fill="#ffffff">Nema</text>
+</svg>

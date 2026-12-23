@@ -1,0 +1,55 @@
+# Arabic strings of Nema Desktop. Left: English key. Right: Arabic.
+Lock	قفل الشاشة
+Log out	تسجيل الخروج
+Suspend	سكون
+Restart	إعادة التشغيل
+Shut down	إيقاف التشغيل
+Cancel	إلغاء
+Nema Desktop: power options	خيارات الطاقة
+Log out of Nema Desktop?	تسجيل الخروج من سطح مكتب نعمة؟
+Restart the computer now?	إعادة تشغيل الجهاز الآن؟
+Shut down the computer now?	إيقاف تشغيل الجهاز الآن؟
+Cannot lock the screen	تعذّر قفل الشاشة
+No screen locker found. Install i3lock.	لا يوجد برنامج لقفل الشاشة. ثبّت i3lock.
+Yes	نعم
+Volume	الصوت
+Muted	صامت
+Brightness	السطوع
+No audio device found	لا يوجد جهاز صوت
+Battery low	البطارية منخفضة
+Battery critical	البطارية على وشك النفاد
+%s%% left. Plug in the charger.	المتبقي %s%%. وصّل الشاحن.
+%s%% left. Plug in the charger now.	المتبقي %s%%. وصّل الشاحن الآن.
+Battery fully charged	البطارية ممتلئة
+Theme: light	المظهر: فاتح
+Theme: dark	المظهر: داكن
+Nema system check	فحص نظام نعمة
+Repaired: %s	تم إصلاح: %s
+Administrator access	صلاحيات المسؤول
+Could not get administrator rights.	تعذّر الحصول على صلاحيات المسؤول.
+Administrator access is switched off (NEMA_ADMIN=0).	صلاحيات المسؤول متوقفة (NEMA_ADMIN=0).
+pkexec is not installed. Install polkit.	برنامج pkexec غير مثبّت. ثبّت polkit.
+No authentication agent is running, so the password window cannot appear. Install polkit-gnome.	لا يعمل وكيل المصادقة، فلن تظهر نافذة كلمة المرور. ثبّت polkit-gnome.
+There is no graphical session (DISPLAY is not set).	لا توجد جلسة رسومية (DISPLAY غير مضبوط).
+Program not found: %s	البرنامج غير موجود: %s
+Folder does not exist: %s	المجلد غير موجود: %s
+Not a regular file: %s	ليس ملفًّا عاديًّا: %s
+Not a valid application file: %s	ملف التطبيق غير صالح: %s
+This application needs a terminal. Use: nema-admin terminal	هذا التطبيق يحتاج طرفية. استخدم: nema-admin terminal
+No file manager found.	لا يوجد مدير ملفات.
+No terminal found.	لا توجد طرفية.
+No text editor is set. Put NEMA_EDITOR="program" in nema.conf.	لم يُحدَّد محرر نصوص. ضع NEMA_EDITOR="البرنامج" في nema.conf.
+Task Manager	مدير المهام
+Search	بحث
+Show processes of all users	عرض عمليات كل المستخدمين
+Name	الاسم
+CPU	المعالج
+Memory	الذاكرة
+User	المستخدم
+End task	إنهاء المهمة
+Force quit	إنهاء إجباري
+Force quit %s?	إنهاء %s إجباريًا؟
+Unsaved data in it is lost.	ما لم يُحفظ فيه سيضيع.
+Cannot end this process: %s	تعذّر إنهاء هذه العملية: %s
+This process cannot be ended.	لا يمكن إنهاء هذه العملية.
+CPU %s  ·  Memory %s of %s  ·  %s processes	المعالج %s  ·  الذاكرة %s من %s  ·  %s عملية

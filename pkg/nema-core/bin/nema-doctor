@@ -1,0 +1,156 @@
+#!/bin/sh
+# nema-doctor: check that a Nema Desktop installation and session are healthy.
+# Usage: nema-doctor [--gui] [--fix]
+#   --gui   show the report in a window (used by the Nema menu)
+#   --fix   first repair common breakage safely (nema-fix), then report
+# Exit status: number of missing required components.
+
+if [ "${1:-}" = "--gui" ]; then
+    out="$("$0" 2>&1)"
+    if command -v xmessage >/dev/null 2>&1; then
+        printf '%s\n' "$out" | xmessage -center -file -
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send -a Nema "Nema system check" "$(printf '%s\n' "$out" | tail -n 3)"
+    fi
+    exit 0
+fi
+
+if [ "${1:-}" = "--fix" ]; then
+    shift
+    if command -v nema-fix >/dev/null 2>&1; then
+        echo "Repairs"; nema-fix | sed 's/^/  /'; echo
+    else
+        echo "nema-doctor: nema-fix is not installed" >&2
+    fi
+fi
+
+NEMA_CONF="${NEMA_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/nema}"
+NEMA_CACHE="${NEMA_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nema}"
+missing=0
+warn=0
+
+check() { # check <required|optional> <command> <purpose>
+    if command -v "$2" >/dev/null 2>&1; then
+        printf '  [ok]       %-22s %s\n' "$2" "$3"
+    elif [ "$1" = required ]; then
+        printf '  [MISSING]  %-22s %s\n' "$2" "$3"; missing=$((missing + 1))
+    else
+        printf '  [missing]  %-22s %s (optional)\n' "$2" "$3"; warn=$((warn + 1))
+    fi
+}
+
+echo "Nema Desktop $(nema-launch --version 2>/dev/null | sed 's/^Nema Desktop //')"
+echo
+echo "Core components"
+check required icewm-session "session and window manager"
+check required icewm         "window manager"
+check required nema-files    "file manager and desktop icons"
+check optional hel-terminal  "Helwan Terminal (xterm is used without it)"
+check optional hel-compress  "Helwan Compress"
+check optional hpi           "HPI (Helwan package installer)"
+check required nema-appmenu  "classic IceWM application menu"
+check required nema-start    "Nema Start (application menu)"
+check required nema-kbd      "keyboard layout switching (Super+Space)"
+check required nema-open     "opens the preferred terminal and file manager"
+check optional nema-panel    "Nema panel (taskbar, tray, volume, layout)"
+check optional nema-wallpaper "wallpaper manager"
+check optional nema-files    "Nema file manager"
+echo
+echo "Components (what the session started)"
+if command -v nema-autostart >/dev/null 2>&1; then
+    nema-autostart --status 2>&1 | sed 's/^/  /'
+    echo "  --- what would start / why not:  nema-autostart --list"
+else
+    echo "  [MISSING]  nema-autostart"; missing=$((missing + 1))
+fi
+echo
+echo "Tools"
+check optional xmessage      "fallback power dialog"
+check required notify-send   "notifications from scripts"
+check required setxkbmap     "keyboard layouts"
+check required xsetroot      "root window setup"
+check required scrot         "screenshots"
+check required i3lock        "screen lock"
+check optional pactl         "volume keys (PulseAudio)"
+check optional wpctl         "volume keys (PipeWire)"
+check optional brightnessctl "brightness keys"
+check optional playerctl     "media keys"
+check optional xdotool       "window snapping (Super+arrows)"
+check required nema-power-dialog "power menu"
+check required nema-osd      "volume and brightness indicator"
+check required nema-snap     "window snapping"
+check required nema-theme    "light and dark look"
+check optional xclip         "screenshots to clipboard"
+
+if python3 -c "import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk" >/dev/null 2>&1; then
+    echo "  [ok]       python-gobject + GTK 3   needed by Nema Start"
+else
+    echo "  [MISSING]  python-gobject + GTK 3   needed by Nema Start"; missing=$((missing + 1))
+fi
+if pgrep -u "$(id -u)" -x nema-start >/dev/null 2>&1; then
+    echo "  [ok]       Nema Start is running in memory (instant open)"
+else
+    echo "  [info]     Nema Start is not resident; it starts on demand (or NEMA_START_RESIDENT=0)"
+fi
+
+echo
+echo "Polkit authentication agent"
+agent=""
+for a in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \
+         /usr/lib/polkit-gnome-authentication-agent-1 \
+         /usr/lib/mate-polkit/polkit-mate-authentication-agent-1 \
+         /usr/lib/xfce-polkit/xfce-polkit /usr/bin/lxpolkit /usr/bin/lxqt-policykit-agent; do
+    [ -x "$a" ] && { agent="$a"; break; }
+done
+if [ -n "$agent" ]; then echo "  [ok]       $agent"
+else echo "  [MISSING]  no polkit agent found (install polkit-gnome)"; missing=$((missing + 1)); fi
+
+echo
+echo "Administrator access (nema-admin)"
+if command -v nema-admin >/dev/null 2>&1; then
+    nema-admin check || warn=$((warn + 1))
+else
+    echo "  [warn]     nema-admin is not installed"; warn=$((warn + 1))
+fi
+
+echo
+echo "Files"
+for f in /usr/share/xsessions/nema-desktop.desktop \
+         /usr/share/icewm/themes/Nema/default.theme \
+         /usr/share/icewm/themes/Nema/taskbar/start.xpm \
+         /usr/share/backgrounds/nema/nema-default.png; do
+    if [ -r "$f" ]; then echo "  [ok]       $f"
+    else echo "  [MISSING]  $f"; missing=$((missing + 1)); fi
+done
+tb=/usr/share/icewm/themes/Nema/maximizeA.xpm
+if [ -r "$tb" ]; then
+    if sed -n 3p "$tb" | grep -q '"28 56 '; then echo "  [ok]       title bar buttons: current opaque two-frame set"
+    else echo "  [warn]     installed title bar buttons are the OLD set: reinstall Nema 1.3.2 (makepkg -si), then log out and in"; fi
+fi
+if command -v nema-hide-wm-sessions >/dev/null 2>&1; then
+    sess="$(nema-hide-wm-sessions --status 2>&1)"; vis=$?
+    if [ "$vis" -eq 0 ]; then echo "  [ok]       login screen offers only Nema Desktop (IceWM session hidden)"
+    else
+        echo "  [warn]     the login screen also offers IceWM; run: sudo nema-hide-wm-sessions"
+        printf '%s\n' "$sess" | sed 's/^/             /'; warn=$((warn + 1))
+    fi
+fi
+if [ -d "$NEMA_CONF" ]; then echo "  [ok]       $NEMA_CONF"
+else echo "  [info]     $NEMA_CONF will be created at the first Nema login"; fi
+for f in "$NEMA_CONF"/*.nema-new "$NEMA_CONF"/icewm/*.nema-new; do
+    [ -e "$f" ] && echo "  [info]     new default available: $f"
+done
+
+if [ -n "${NEMA_CONF:-}" ] && [ -r "$NEMA_CACHE/session.log" ]; then
+    echo
+    echo "Last lines of $NEMA_CACHE/session.log"
+    tail -n 5 "$NEMA_CACHE/session.log" | sed 's/^/  /'
+fi
+
+echo
+if [ "$missing" -eq 0 ]; then
+    echo "Result: everything required is present ($warn optional item(s) missing)."
+else
+    echo "Result: $missing required item(s) missing."
+fi
+exit "$missing"

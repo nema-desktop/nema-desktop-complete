@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""nema-auth: Nema's polkit authentication agent (asks for the password of administrator actions)."""
+import os
+import sys
+
+PATH = "/org/nema/PolkitAgent"
+XML = """<node><interface name="org.freedesktop.PolicyKit1.AuthenticationAgent">
+<method name="BeginAuthentication"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/>
+<arg type="a{ss}" direction="in"/><arg type="s" direction="in"/><arg type="a(sa{sv})" direction="in"/></method>
+<method name="CancelAuthentication"><arg type="s" direction="in"/></method></interface></node>"""
+CANCELLED = "org.freedesktop.PolicyKit1.Error.Cancelled"
+
+
+def pick_uid(identities, me):
+    """The current user if polkit accepts him, else the first user it offers; None if there is none."""
+    uids = [details["uid"] for kind, details in identities if kind == "unix-user" and "uid" in details]
+    return me if me in uids else (uids[0] if uids else None)
+
+
+def main():
+    import pwd
+
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Polkit", "1.0")
+    gi.require_version("PolkitAgent", "1.0")
+    from gi.repository import Gio, GLib, Gtk, Polkit, PolkitAgent
+
+    session_id = os.environ.get("XDG_SESSION_ID")
+    if not session_id:
+        return 1
+    ar = os.environ.get("LANG", "").startswith("ar")
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    active = {}
+
+    def authority_owner():
+        return bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+                             GLib.Variant("(s)", ("org.freedesktop.PolicyKit1",)), None, 0, 5000, None).unpack()[0]
+
+    def finish(cookie, ok):
+        job = active.pop(cookie, None)
+        if not job:
+            return
+        job["dialog"].destroy()
+        if ok:
+            job["invocation"].return_value(None)
+        else:
+            job["invocation"].return_dbus_error(CANCELLED, "cancelled")
+
+    def start(cookie):
+        job = active[cookie]
+        session = PolkitAgent.Session.new(Polkit.UnixUser.new(job["uid"]), cookie)
+        job["session"] = session
+
+        def request(_s, prompt, echo):
+            job["entry"].set_visibility(echo)
+            job["entry"].set_text("")
+            job["entry"].set_sensitive(True)
+            job["entry"].grab_focus()
+
+        def completed(_s, gained):
+            if job.get("session") is not session or cookie not in active:
+                return
+            job["tries"] += 1
+            if gained or job["tries"] >= 3:
+                finish(cookie, gained)
+            else:
+                job["note"].set_text("كلمة السر غير صحيحة" if ar else "Wrong password")
+                start(cookie)
+
+        session.connect("request", request)
+        session.connect("completed", completed)
+        session.connect("show-error", lambda _s, text: job["note"].set_text(text))
+        session.initiate()
+
+    def begin(invocation, message, cookie, identities):
+        uid = pick_uid(identities, os.getuid())
+        if uid is None:
+            return invocation.return_dbus_error(CANCELLED, "no user can authorize this")
+        dialog = Gtk.Dialog(title="مطلوب تصريح" if ar else "Authentication required")
+        dialog.set_keep_above(True)
+        dialog.set_border_width(12)
+        area = dialog.get_content_area()
+        area.add(Gtk.Label(label="%s\n(%s)" % (message, pwd.getpwuid(uid).pw_name), wrap=True))
+        entry = Gtk.Entry(visibility=False, activates_default=True, sensitive=False)
+        note = Gtk.Label(wrap=True)
+        area.add(entry)
+        area.add(note)
+        dialog.add_button("إلغاء" if ar else "Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("موافق" if ar else "OK", Gtk.ResponseType.OK).set_can_default(True)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+
+        def response(_d, code):
+            job = active.get(cookie)
+            if not job:
+                return
+            if code == Gtk.ResponseType.OK and entry.get_sensitive():
+                entry.set_sensitive(False)
+                job["session"].response(entry.get_text())
+            elif code != Gtk.ResponseType.OK:
+                session = job.pop("session")
+                finish(cookie, False)
+                session.cancel()
+
+        dialog.connect("response", response)
+        active[cookie] = {"invocation": invocation, "dialog": dialog, "entry": entry, "note": note, "uid": uid, "tries": 0}
+        dialog.show_all()
+        start(cookie)
+
+    def called(_c, sender, _path, _iface, method, params, invocation):
+        if sender != authority_owner():      # only polkit itself may ask for a password
+            return invocation.return_dbus_error(CANCELLED, "not allowed")
+        args = params.unpack()
+        if method == "BeginAuthentication":
+            begin(invocation, args[1], args[4], args[5])
+        else:
+            job = active.get(args[0])
+            session = job and job.pop("session", None)
+            finish(args[0], False)
+            if session:
+                session.cancel()
+            invocation.return_value(None)
+
+    bus.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], called, None, None)
+    subject = ("unix-session", {"session-id": GLib.Variant("s", session_id)})
+    bus.call_sync("org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
+                  "org.freedesktop.PolicyKit1.Authority", "RegisterAuthenticationAgent",
+                  GLib.Variant("((sa{sv})ss)", (subject, os.environ.get("LANG", "C"), PATH)), None, 0, 10000, None)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

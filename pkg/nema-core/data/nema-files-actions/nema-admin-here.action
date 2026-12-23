@@ -1,0 +1,6 @@
+[Action]
+Name=Open This Folder as Administrator
+Name[ar]=فتح هذا المجلد كمسؤول
+Exec=nema-admin files %d
+Selection=none
+TryExec=nema-admin

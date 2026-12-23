@@ -1,0 +1,45 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: pacman -Syu --noconfirm git
+      - uses: actions/checkout@v4
+      - name: Install every dependency of the package (fails on a wrong name)
+        run: |
+          source nema/PKGBUILD
+          pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}" xorg-server-xvfb
+      - name: Build the single package as a normal user
+        run: |
+          useradd -m builder
+          bash nema/make-source.sh
+          cp -r nema /tmp/nema && chown -R builder /tmp/nema
+          cd /tmp/nema && su builder -c 'makepkg -f'
+      - name: Install it
+        run: pacman -U --noconfirm /tmp/nema/nema-*.pkg.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nema-package
+          path: /tmp/nema/nema-*.pkg.tar.zst
+      - name: Start the desktop on a virtual screen
+        run: dbus-run-session -- bash ci/smoke.sh /tmp/smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-and-logs
+          path: /tmp/smoke
+      - name: Unit and tray tests
+        if: always()
+        run: |
+          pacman -S --noconfirm --needed xdotool libxinerama xorg-xwininfo
+          make -C pkg/nema-session check
+          make -C pkg/nema-wallpaper test-unit
+          (cd pkg/nema-core && python -m unittest discover -s tests)
+          (cd pkg/nema-start && python -m unittest discover -s tests)
+          make -C pkg/nema-panel
+          (cd pkg/nema-panel && dbus-run-session -- bash tests/dbusmenu-test.sh ./nema-panel && bash tests/xembed-test.sh)

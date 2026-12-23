@@ -1,0 +1,5 @@
+#!/bin/sh
+# nema-notifyd: dunst with the Nema style (~/.config/nema/dunstrc).
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nema/dunstrc"
+[ -r "$conf" ] && exec dunst -conf "$conf"
+exec dunst

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""nema-display: keep the screen layout across logins.  save | restore | forget
+
+A layout is stored per set of connected outputs, so a laptop keeps one layout
+alone and another one docked.  restore only asks for modes the screen reports now.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HEAD = re.compile(r"^(\S+) (connected|disconnected)( primary)?(?: (\d+x\d+)(\+-?\d+|-\d+)(\+-?\d+|-\d+)( left| right| inverted)?)?")
+GEOMETRY = re.compile(r" \d+x\d+[+-]")
+MODE = re.compile(r"^\s+(\d+x\d+)\s+(.*)$")
+
+
+def path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "nema", "displays.json")
+
+
+def offset(text):
+    """"+1920", "+-1920" and "-1920" as numbers."""
+    return int(text[1:] if text.startswith("+") else text)
+
+
+def parse(text):
+    """Connected outputs of `xrandr --query`."""
+    outputs, cur = {}, None
+    for line in text.splitlines():
+        head = HEAD.match(line)
+        if head:
+            cur = None
+            # a lit screen whose place cannot be read must not be taken for a dark one
+            if head.group(2) == "connected" and not head.group(4) and GEOMETRY.search(line.split("(")[0]):
+                return {}
+            if head.group(2) == "connected":
+                cur = outputs[head.group(1)] = {
+                    "primary": bool(head.group(3)), "active": bool(head.group(4)),
+                    "pos": "%dx%d" % (offset(head.group(5)), offset(head.group(6))) if head.group(4) else None,
+                    "rotate": (head.group(7) or " normal").strip(),
+                    "mode": None, "rate": None, "modes": []}
+            continue
+        mode = MODE.match(line)
+        if mode and cur is not None:
+            cur["modes"].append(mode.group(1))
+            rate = re.search(r"(\d+\.\d+)\s?\*", mode.group(2))
+            if rate:
+                cur["mode"], cur["rate"] = mode.group(1), rate.group(1)
+    return outputs
+
+
+def key(outputs):
+    return "+".join(sorted(outputs))
+
+
+def valid(entry):
+    """One saved output, as `save` writes it; the file may be damaged or edited by hand."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("active"), bool):
+        return False
+    if not entry["active"]:
+        return True
+
+    def like(field, pattern):
+        value = entry.get(field)
+        return isinstance(value, str) and re.fullmatch(pattern, value) is not None
+
+    return (like("mode", r"\d{1,5}x\d{1,5}") and like("pos", r"-?\d{1,5}x-?\d{1,5}")
+            and (entry.get("rate") is None or like("rate", r"\d{1,4}(\.\d{1,3})?"))
+            and entry.get("rotate") in ("normal", "left", "right", "inverted")
+            and isinstance(entry.get("primary"), bool))
+
+
+def restore_args(outputs, saved):
+    """The xrandr arguments for a saved layout, or [] when it would not be safe."""
+    if set(saved) != set(outputs) or not all(valid(entry) for entry in saved.values()):
+        return []
+    args, lit = [], 0
+    places = {n: tuple(map(int, w["pos"].split("x"))) for n, w in saved.items() if w.get("active")}
+    left = min((x for x, _y in places.values()), default=0)
+    top = min((y for _x, y in places.values()), default=0)
+    for name, want in saved.items():
+        now = outputs.get(name)
+        if now is None:
+            return []
+        args += ["--output", name]
+        if not want.get("active"):
+            args.append("--off")
+            continue
+        if want.get("mode") not in now["modes"]:
+            return []
+        lit += 1
+        args += ["--mode", want["mode"]]
+        if want.get("rate"):
+            args += ["--rate", want["rate"]]
+        x, y = places[name]
+        args += ["--pos", "%dx%d" % (x - left, y - top), "--rotate", want.get("rotate") or "normal"]
+        if want.get("primary"):
+            args.append("--primary")
+    return args if lit else []
+
+
+def load():
+    try:
+        with open(path(), encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, RecursionError):
+        return {}
+
+
+def xrandr(*args):
+    return subprocess.run(["xrandr", *args], capture_output=True, text=True, timeout=30,
+                          env=dict(os.environ, LC_ALL="C"))
+
+
+def main(argv):
+    command = argv[0] if argv else ""
+    if command not in ("save", "restore", "forget"):
+        print("usage: nema-display save|restore|forget", file=sys.stderr)
+        return 2
+    if command == "forget":
+        if os.path.exists(path()):
+            os.remove(path())
+        return 0
+    try:
+        query = xrandr("--query")
+    except (OSError, subprocess.SubprocessError) as error:
+        print("nema-display: %s" % error, file=sys.stderr)
+        return 3
+    outputs = parse(query.stdout)
+    if query.returncode or not outputs:
+        return 3
+    data = load()
+    if command == "save":
+        layout = {n: {k: v for k, v in o.items() if k != "modes"} for n, o in outputs.items()}
+        if not any(o["active"] and o["mode"] for o in layout.values()):
+            return 3
+        data[key(outputs)] = layout
+        os.makedirs(os.path.dirname(path()), exist_ok=True)
+        with open(path() + ".tmp", "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=1)
+        os.replace(path() + ".tmp", path())
+        return 0
+    saved = data.get(key(outputs))
+    args = restore_args(outputs, saved) if isinstance(saved, dict) else []
+    if args and xrandr(*args).returncode:
+        xrandr("--auto")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

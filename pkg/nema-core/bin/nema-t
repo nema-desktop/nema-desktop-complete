@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+"""nema-t: print a Nema string in the user's language (for shell scripts).
+Usage: nema-t "English text" [args for %s ...]     Env: NEMA_LANG, LANG, NEMA_SHARE"""
+import os
+import sys
+
+for d in (os.environ.get("NEMA_SHARE", ""), "/usr/share/nema-desktop",
+          os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")):
+    if d and os.path.isfile(os.path.join(d, "lib", "nema_i18n.py")):
+        sys.path.insert(0, os.path.join(d, "lib"))
+        break
+from nema_i18n import tr  # noqa: E402
+
+if len(sys.argv) < 2:
+    sys.exit("Usage: nema-t TEXT [ARGS...]")
+print(tr(sys.argv[1], *sys.argv[2:]))

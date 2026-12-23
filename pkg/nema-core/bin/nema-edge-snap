@@ -1,0 +1,246 @@
+#!/usr/bin/python3
+"""nema-edge-snap: drag a window to the edge of the screen to snap it (like Windows).
+
+  left / right edge   the window fills that half of the screen
+  top edge            the window is maximized
+  a corner            the window fills that quarter
+
+While you drag, a translucent rectangle shows where the window will go (it needs the compositor,
+picom, which Nema starts; without one the snap still works, only the preview is missing).
+Release the mouse button and the window moves there; move the pointer back and it does not.
+
+The work is done by nema-snap, so the result is the same as with the keyboard (Super+arrows).
+It runs as a Nema component (X-Nema-Restart); switch it off with NEMA_DISABLE=edge-snap.
+Only a real window move counts: resizing, dragging text or files, panels and the desktop are ignored.
+"""
+import importlib.machinery
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import warnings
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)  # Gdk.Display.get_pointer is the one call that reads the button state
+
+EDGE = 6       # pixels from the screen edge that trigger a snap
+CORNER = 90    # pixels along an edge that count as its corner
+MOVE_MIN = 8   # pixels the pointer must travel before the drag is examined
+TICK_MS = 25
+
+
+def load_snap():
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, "nema-snap"), "/usr/bin/nema-snap"):
+        if os.path.isfile(path):
+            loader = importlib.machinery.SourceFileLoader("nema_snap_mod", path)
+            spec = importlib.util.spec_from_loader(loader.name, loader)
+            mod = importlib.util.module_from_spec(spec)
+            loader.exec_module(mod)
+            return mod
+    raise SystemExit("nema-edge-snap: nema-snap not found")
+
+
+def zone_for(x, y, monitors, edge=EDGE, corner=CORNER):
+    """The snap action for a pointer position, or None.
+
+    monitors is a list of (x, y, w, h). Only the outer edges of the whole screen count: the line between
+    two monitors is somewhere a pointer simply passes through.
+    """
+    here = None
+    for m in monitors:
+        if m[0] <= x < m[0] + m[2] and m[1] <= y < m[1] + m[3]:
+            here = m
+            break
+    if here is None:
+        return None, None
+    mx, my, mw, mh = here
+
+    def inside(px, py):
+        return any(m[0] <= px < m[0] + m[2] and m[1] <= py < m[1] + m[3] for m in monitors)
+
+    left = x < mx + edge and not inside(mx - 1, y)
+    right = x >= mx + mw - edge and not inside(mx + mw, y)
+    top = y < my + edge and not inside(x, my - 1)
+    bottom = y >= my + mh - edge and not inside(x, my + mh)
+    near_l, near_r = x < mx + corner, x >= mx + mw - corner
+    near_t, near_b = y < my + corner, y >= my + mh - corner
+    action = None
+    if top:
+        action = "topleft" if near_l else "topright" if near_r else "maximize"
+    elif bottom:
+        action = "bottomleft" if near_l else "bottomright" if near_r else None
+    if action is None and left:
+        action = "topleft" if near_t else "bottomleft" if near_b else "left"
+    elif action is None and right:
+        action = "topright" if near_t else "bottomright" if near_b else "right"
+    return action, here
+
+
+DEBUG = bool(os.environ.get("NEMA_EDGE_DEBUG"))
+
+
+def debug(*args):
+    if DEBUG:
+        print("nema-edge-snap:", *args, file=sys.stderr, flush=True)
+
+
+def sh(*cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout if r.returncode == 0 else ""
+
+
+def window_geometry(win):
+    """(x, y, w, h) of a window, or None."""
+    out = sh("xdotool", "getwindowgeometry", "--shell", win)
+    vals = dict(re.findall(r"^(X|Y|WIDTH|HEIGHT)=(-?\d+)", out, re.M))
+    if len(vals) < 4:
+        return None
+    return int(vals["X"]), int(vals["Y"]), int(vals["WIDTH"]), int(vals["HEIGHT"])
+
+
+def is_normal_window(win):
+    kind = sh("xprop", "-id", win, "_NET_WM_WINDOW_TYPE")
+    state = sh("xprop", "-id", win, "_NET_WM_STATE")
+    return not any(k in kind for k in ("DESKTOP", "DOCK", "MENU", "POPUP", "TOOLTIP", "NOTIFICATION")) \
+        and "FULLSCREEN" not in state
+
+
+def main():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+    import cairo
+
+    snap = load_snap()
+    snap_tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nema-snap")
+    if not os.path.isfile(snap_tool):
+        snap_tool = "nema-snap"
+
+    display = Gdk.Display.get_default()
+    screen = display.get_default_screen()
+
+    class Preview(Gtk.Window):
+        def __init__(self):
+            super().__init__(type=Gtk.WindowType.POPUP)
+            self.set_app_paintable(True)
+            self.set_decorated(False)
+            self.set_skip_taskbar_hint(True)
+            self.set_keep_above(True)
+            visual = screen.get_rgba_visual()
+            if visual:
+                self.set_visual(visual)
+            self.connect("draw", self.on_draw)
+            self.realize()
+            self.get_window().input_shape_combine_region(cairo.Region(), 0, 0)  # clicks go through
+
+        @staticmethod
+        def on_draw(widget, cr):
+            w, h = widget.get_size()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0, 0, 0, 0)
+            cr.paint()
+            r = 10
+            cr.new_sub_path()
+            for cx, cy, a in ((w - r, r, -90), (w - r, h - r, 0), (r, h - r, 90), (r, r, 180)):
+                cr.arc(cx, cy, r, a * 3.14159265 / 180, (a + 90) * 3.14159265 / 180)
+            cr.close_path()
+            cr.set_source_rgba(0.30, 0.55, 0.95, 0.28)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.45, 0.70, 1.0, 0.85)
+            cr.set_line_width(2)
+            cr.stroke()
+            return True
+
+        def show_at(self, rect):
+            x, y, w, h = rect
+            self.move(x, y)
+            self.resize(max(1, w), max(1, h))
+            if not self.get_visible():
+                self.show()
+
+    state = {"phase": "idle", "win": None, "start": None, "geo": None, "action": None, "preview": None, "ticks": 0}
+
+    def monitors():
+        n = display.get_n_monitors()
+        return [tuple(getattr(display.get_monitor(i).get_geometry(), k) for k in ("x", "y", "width", "height"))
+                for i in range(n)]
+
+    def workarea(mon):
+        for i in range(display.get_n_monitors()):
+            m = display.get_monitor(i)
+            g = m.get_geometry()
+            if (g.x, g.y, g.width, g.height) == mon:
+                wa = m.get_workarea()
+                return (wa.x, wa.y, wa.width, wa.height)
+        return mon
+
+    def hide_preview():
+        if state["preview"] is not None and state["preview"].get_visible():
+            state["preview"].hide()
+
+    def reset():
+        hide_preview()
+        state.update(phase="idle", win=None, start=None, geo=None, action=None, ticks=0)
+
+    def tick():
+        _screen, x, y, mask = display.get_pointer()
+        down = bool(mask & Gdk.ModifierType.BUTTON1_MASK)
+        phase = state["phase"]
+        if not down:
+            if phase == "dragging" and state["action"] and state["win"]:
+                subprocess.Popen([snap_tool, state["action"], state["win"]], stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+            if phase != "idle":
+                reset()
+            return True
+        if phase == "idle":
+            win = sh("xdotool", "getactivewindow").strip()
+            geo = window_geometry(win) if win else None
+            state.update(phase="pressed", win=win, start=(x, y), geo=geo)
+            debug("press", win, geo)
+            return True
+        if phase == "pressed":
+            sx, sy = state["start"]
+            if abs(x - sx) + abs(y - sy) < MOVE_MIN:
+                return True
+            state["ticks"] += 1
+            if state["ticks"] % 3 != 1:  # look about every 75 ms: the window manager may be a moment late
+                return True
+            now = window_geometry(state["win"]) if state["win"] else None
+            before = state["geo"]
+            debug("check", state["ticks"], before, now)
+            if now and before and now[2:] != before[2:]:
+                state["phase"] = "ignored"  # a resize
+            elif now and before and now[:2] != before[:2]:
+                state["phase"] = "dragging" if is_normal_window(state["win"]) else "ignored"
+            elif state["ticks"] > 40:  # about a second and nothing moved: text selection, a file drag, ...
+                state["phase"] = "ignored"
+            return True
+        if phase == "dragging":
+            action, mon = zone_for(x, y, monitors())
+            if action != state["action"]:
+                debug("zone", action, (x, y))
+                state["action"] = action
+                if action is None:
+                    hide_preview()
+                elif screen.is_composited():
+                    if state["preview"] is None:
+                        state["preview"] = Preview()
+                    rect = snap.snap_rect(action, workarea(mon)) if action != "maximize" else workarea(mon)
+                    state["preview"].show_at(rect)
+        return True
+
+    GLib.timeout_add(TICK_MS, tick)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        sys.exit(0)
+    main()

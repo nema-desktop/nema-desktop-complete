@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+"""nema-osd: small on-screen indicator for volume and brightness.
+
+Usage: nema-osd volume PERCENT [muted]
+       nema-osd brightness PERCENT
+Shows a rounded bar near the bottom of the screen for about a second; a new call replaces the
+previous one. Exit status 1 when no display is available (callers then fall back to a notification).
+"""
+import math
+import os
+import signal
+import sys
+
+for d in (os.environ.get("NEMA_SHARE", ""), "/usr/share/nema-desktop",
+          os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")):
+    if d and os.path.isfile(os.path.join(d, "lib", "nema_ui.py")):
+        sys.path.insert(0, os.path.join(d, "lib"))
+        break
+import cairo  # noqa: E402,F401
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+from nema_i18n import tr  # noqa: E402
+from nema_ui import hex_rgb, palette  # noqa: E402
+
+W, H = 280, 64
+TIMEOUT_MS = int(os.environ.get("NEMA_OSD_MS", "1300"))
+
+
+def pidfile():
+    d = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    return os.path.join(d, "nema-osd.pid")
+
+
+def replace_previous():
+    try:
+        with open(pidfile()) as f:
+            old = int(f.read().strip())
+        if old != os.getpid():
+            os.kill(old, signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(pidfile(), "w") as f:
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
+
+
+def draw(cr, kind, pct, muted, P):
+    cr.set_source_rgb(*hex_rgb(P["bg"]))
+    r = 14
+    cr.new_path()
+    cr.arc(W - r, r, r, -math.pi / 2, 0); cr.arc(W - r, H - r, r, 0, math.pi / 2)
+    cr.arc(r, H - r, r, math.pi / 2, math.pi); cr.arc(r, r, r, math.pi, 1.5 * math.pi)
+    cr.close_path()
+    cr.fill_preserve()
+    cr.set_source_rgb(*hex_rgb(P["border"]))
+    cr.set_line_width(1)
+    cr.stroke()
+    col = P["danger"] if muted else P["accent"]
+    cr.set_source_rgb(*hex_rgb(P["fg"]))
+    cr.set_line_width(2.4)
+    cr.set_line_cap(1)
+    cx, cy = 34, H / 2
+    cr.new_path()
+    if kind == "volume":
+        cr.move_to(cx - 12, cy - 5); cr.line_to(cx - 6, cy - 5); cr.line_to(cx + 1, cy - 11)
+        cr.line_to(cx + 1, cy + 11); cr.line_to(cx - 6, cy + 5); cr.line_to(cx - 12, cy + 5)
+        cr.close_path(); cr.fill()
+        if muted:
+            cr.set_source_rgb(*hex_rgb(col))
+            cr.move_to(cx + 6, cy - 6); cr.line_to(cx + 16, cy + 6)
+            cr.move_to(cx + 16, cy - 6); cr.line_to(cx + 6, cy + 6); cr.stroke()
+        else:
+            for i, rad in enumerate((7, 12)):
+                if pct > 33 * i:
+                    cr.new_path(); cr.arc(cx + 1, cy, rad, -0.9, 0.9); cr.stroke()
+    else:  # brightness: sun
+        cr.arc(cx, cy, 6, 0, 2 * math.pi); cr.fill()
+        for i in range(8):
+            a = i * math.pi / 4
+            cr.move_to(cx + 10 * math.cos(a), cy + 10 * math.sin(a))
+            cr.line_to(cx + 14 * math.cos(a), cy + 14 * math.sin(a))
+        cr.stroke()
+    x0, x1, by = 62, W - 58, H / 2
+    cr.set_line_width(8)
+    cr.set_source_rgb(*hex_rgb(P["panel"]))
+    cr.move_to(x0, by); cr.line_to(x1, by); cr.stroke()
+    if pct > 0 and not muted:
+        cr.set_source_rgb(*hex_rgb(col))
+        cr.move_to(x0, by); cr.line_to(x0 + (x1 - x0) * min(pct, 100) / 100.0, by); cr.stroke()
+    cr.set_source_rgb(*hex_rgb(P["fg"]))
+    cr.select_font_face("sans", 0, 1)
+    cr.set_font_size(15)
+    txt = tr("Muted") if muted else "%d%%" % pct
+    ext = cr.text_extents(txt)
+    cr.move_to(W - 12 - ext.width if not muted else W - 12 - ext.width, by + ext.height / 2)
+    cr.show_text(txt)
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] not in ("volume", "brightness"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    kind = sys.argv[1]
+    try:
+        pct = max(0, min(100, int(float(sys.argv[2]))))
+    except ValueError:
+        return 2
+    muted = "muted" in sys.argv[3:]
+    if not Gdk.Display.get_default():
+        return 1
+    replace_previous()
+    P = palette()
+    win = Gtk.Window(type=Gtk.WindowType.POPUP)
+    win.set_app_paintable(True)
+    win.set_decorated(False)
+    win.set_skip_taskbar_hint(True)
+    win.set_keep_above(True)
+    win.set_accept_focus(False)
+    win.set_default_size(W, H)
+    win.set_title("nema-osd")
+    scr = win.get_screen()
+    if scr.get_rgba_visual():
+        win.set_visual(scr.get_rgba_visual())
+    da = Gtk.DrawingArea()
+    da.connect("draw", lambda w, cr: (draw(cr, kind, pct, muted, P), False)[1])
+    win.add(da)
+    disp = Gdk.Display.get_default()
+    seat = disp.get_default_seat()
+    _s, px, py = seat.get_pointer().get_position()[0:3] if seat else (None, 0, 0)
+    mon = disp.get_monitor_at_point(px, py) or disp.get_primary_monitor()
+    g = mon.get_workarea()
+    win.move(g.x + (g.width - W) // 2, g.y + g.height - H - 90)
+    win.show_all()
+    GLib.timeout_add(TIMEOUT_MS, Gtk.main_quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, Gtk.main_quit)
+    Gtk.main()
+    try:
+        os.unlink(pidfile())
+    except OSError:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

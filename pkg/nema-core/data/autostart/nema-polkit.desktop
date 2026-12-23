@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Authentication agent
+Exec=nema-polkit-agent
+TryExec=nema-polkit-agent
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=polkit
+X-Nema-Priority=50
+X-Nema-Phase=0
+X-Nema-Restart=false
+Comment=Password prompts for administrative tasks and for restart, shut down and suspend

@@ -1,0 +1,148 @@
+#!/usr/bin/python3
+"""nema-idle: lock the screen and blank the display after the user has been idle.
+
+Config (re-read every cycle, so changes apply at once): ~/.config/nema/idle.conf
+    lock_seconds=600     lock the screen after this many idle seconds (0 = never, default 600)
+    blank_seconds=0      turn the display off after this many idle seconds (0 = never, default 0)
+Uses the X screen saver extension (libXss) to read the idle time; no extra packages.
+Env (tests): NEMA_IDLE_LOCK_CMD, NEMA_IDLE_BLANK_CMD, NEMA_IDLE_INTERVAL, NEMA_CONF.
+"""
+import ctypes
+import ctypes.util
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+DEFAULTS = {"lock_seconds": 600, "blank_seconds": 0, "battery_lock_seconds": 0}
+
+
+def conf_path():
+    base = os.environ.get("NEMA_CONF") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "nema")
+    return os.path.join(base, "idle.conf")
+
+
+def read_conf(path=None):
+    cfg = dict(DEFAULTS)
+    try:
+        with open(path or conf_path(), encoding="utf-8") as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if "=" not in line:
+                    continue
+                k, v = (s.strip().strip('"\'') for s in line.split("=", 1))
+                if k in cfg:
+                    try:
+                        cfg[k] = max(0, min(int(v), 86400 * 7))
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    return cfg
+
+
+class Xss:
+    class Info(ctypes.Structure):
+        _fields_ = [("window", ctypes.c_ulong), ("state", ctypes.c_int), ("kind", ctypes.c_int),
+                    ("til_or_since", ctypes.c_ulong), ("idle", ctypes.c_ulong),
+                    ("event_mask", ctypes.c_ulong)]
+
+    def __init__(self):
+        x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        xss = ctypes.CDLL(ctypes.util.find_library("Xss") or "libXss.so.1")
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x11.XDefaultRootWindow.restype = ctypes.c_ulong
+        x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+        xss.XScreenSaverAllocInfo.restype = ctypes.POINTER(Xss.Info)
+        xss.XScreenSaverQueryInfo.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(Xss.Info)]
+        self.dpy = x11.XOpenDisplay(None)
+        if not self.dpy:
+            raise RuntimeError("cannot open the X display")
+        self.x11, self.xss = x11, xss
+        self.root = x11.XDefaultRootWindow(self.dpy)
+        self.info = xss.XScreenSaverAllocInfo()
+
+    def idle_seconds(self):
+        self.xss.XScreenSaverQueryInfo(self.dpy, self.root, self.info)
+        return self.info.contents.idle / 1000.0
+
+
+def run(cmd):
+    try:
+        subprocess.Popen(shlex.split(cmd), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        print("nema-idle: cannot run %r: %s" % (cmd, e), file=sys.stderr)
+
+
+def output(argv):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def inhibited(out=output):
+    """A video is playing: an application asked not to lock, or the active window is full screen."""
+    reply = out(["gdbus", "call", "--session", "--dest", "org.freedesktop.ScreenSaver",
+                 "--object-path", "/org/freedesktop/ScreenSaver",
+                 "--method", "org.freedesktop.ScreenSaver.HasInhibit"])
+    if reply.startswith("(true"):
+        return True
+    words = out(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).split()
+    if not words or not words[-1].startswith("0x") or int(words[-1], 16) == 0:
+        return False
+    return "_NET_WM_STATE_FULLSCREEN" in out(["xprop", "-id", words[-1], "_NET_WM_STATE"])
+
+
+def on_battery(root="/sys/class/power_supply"):
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return False
+    for name in names:
+        if name.startswith("BAT"):
+            try:
+                with open(os.path.join(root, name, "status")) as f:
+                    if f.read().strip() == "Discharging":
+                        return True
+            except OSError:
+                pass
+    return False
+
+
+def main():
+    if "--help" in sys.argv:
+        print(__doc__)
+        return 0
+    lock_cmd = os.environ.get("NEMA_IDLE_LOCK_CMD", "nema-power lock")
+    blank_cmd = os.environ.get("NEMA_IDLE_BLANK_CMD", "xset dpms force off")
+    interval = float(os.environ.get("NEMA_IDLE_INTERVAL", "5"))
+    xss = Xss()
+    locked = blanked = False
+    held = float("-inf")  # last time something asked us to wait
+    while True:
+        cfg = read_conf()
+        if cfg["battery_lock_seconds"] and on_battery():
+            cfg["lock_seconds"] = cfg["battery_lock_seconds"]
+        idle = xss.idle_seconds()
+        limits = [v for v in (cfg["lock_seconds"], cfg["blank_seconds"]) if v]
+        if limits and idle >= min(limits) - interval and not (locked or blanked) and inhibited():
+            held = time.monotonic()
+        idle = min(idle, time.monotonic() - held)  # count again from the end of the video
+        if idle < 1.0 and (locked or blanked):
+            locked = blanked = False  # the user is back: arm again
+        if cfg["lock_seconds"] and not locked and idle >= cfg["lock_seconds"]:
+            locked = True
+            run(lock_cmd)
+        if cfg["blank_seconds"] and not blanked and idle >= cfg["blank_seconds"]:
+            blanked = True
+            run(blank_cmd)
+        time.sleep(interval)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

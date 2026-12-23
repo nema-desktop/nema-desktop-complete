@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""nema-control: power, date and time, lid, and device tools in one window."""
+import os
+import shutil
+import subprocess
+import sys
+import threading
+
+AR = os.environ.get("LANG", "").startswith("ar")
+LID = ("suspend", "lock", "ignore", "poweroff")
+PROFILES = ("power-saver", "balanced", "performance")
+TOOLS = (("الشبكة", "Network", "nm-connection-editor"), ("البلوتوث", "Bluetooth", "blueman-manager"),
+         ("الطابعات", "Printers", "system-config-printer"), ("كل الإعدادات", "All settings", "nema-settings"),
+         ("قارئ الشاشة", "Screen reader", "orca"), ("لوحة مفاتيح على الشاشة", "On-screen keyboard", "onboard"))
+LID_SCRIPT = ('mkdir -p /etc/systemd/logind.conf.d && printf "[Login]\\nHandleLidSwitch=%s\\n'
+              'HandleLidSwitchExternalPower=%s\\n" "$1" "$2" > /etc/systemd/logind.conf.d/50-nema.conf '
+              '&& systemctl kill -s HUP systemd-logind')
+
+
+def t(ar, en):
+    return ar if AR else en
+
+
+def lid_command(battery, mains):
+    if battery not in LID or mains not in LID:
+        raise ValueError("unknown lid action")
+    return ["pkexec", "sh", "-c", LID_SCRIPT, "sh", battery, mains]
+
+
+def terminal_command(action):
+    """Commands that need to talk to the user run in a terminal that stays open."""
+    return ["xterm", "-hold", "-e"] + {"update": ["sudo", "pacman", "-Syu"], "password": ["passwd"]}[action]
+
+
+def output(argv):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def idle_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "nema", "idle.conf")
+
+
+def get_key(path, key, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                k, sep, v = line.partition("=")
+                if sep and k.strip() == key:
+                    default = v.strip()
+    except OSError:
+        pass
+    return default
+
+
+def set_key(path, key, value):
+    """Set key=value and keep every other line."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        lines = []
+    lines = [x for x in lines if x.split("=", 1)[0].strip() != key] + ["%s=%s" % (key, value)]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def main():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    if "--socket" in sys.argv:    # a page inside Nema Settings
+        win = Gtk.Plug.new(int(sys.argv[sys.argv.index("--socket") + 1]))
+    else:
+        win = Gtk.Window(title=t("الطاقة والوقت والأجهزة", "Power, time and devices"))
+    win.set_border_width(16)
+    grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    scroll.set_propagate_natural_height(True)
+    scroll.add(grid)
+    win.add(scroll)
+    row = [0]
+
+    def add(label, widget):
+        grid.attach(Gtk.Label(label=label, xalign=0), 0, row[0], 1, 1)
+        grid.attach(widget, 1, row[0], 1, 1)
+        row[0] += 1
+
+    def error(message):
+        d = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR,
+                              buttons=Gtk.ButtonsType.CLOSE, text=message)
+        d.run()
+        d.destroy()
+
+    def run(argv):
+        def work():
+            try:
+                r = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+                if r.returncode:
+                    GLib.idle_add(error, r.stderr.strip() or argv[0])
+            except (OSError, subprocess.SubprocessError) as exc:
+                GLib.idle_add(error, str(exc))
+        threading.Thread(target=work, daemon=True).start()
+
+    def button(label, callback):
+        b = Gtk.Button(label=label)
+        b.connect("clicked", lambda *_: callback())
+        return b
+
+    def combo(values, active=None):
+        c = Gtk.ComboBoxText()
+        for v in values:
+            c.append(v, v)
+        if active:
+            c.set_active_id(active)
+        return c
+
+    if shutil.which("powerprofilesctl"):
+        profile = combo(PROFILES, output(["powerprofilesctl", "get"]))
+        profile.connect("changed", lambda c: run(["powerprofilesctl", "set", c.get_active_id()]))
+        add(t("وضع الأداء", "Power profile"), profile)
+
+    lock = Gtk.SpinButton.new_with_range(0, 240, 1)
+    seconds = get_key(idle_path(), "battery_lock_seconds", "0")
+    lock.set_value(int(seconds) // 60 if seconds.isdigit() else 0)
+    add(t("قفل على البطارية بعد (دقيقة، 0 = مثل الكهرباء)", "Lock on battery after (minutes, 0 = same)"), lock)
+    add("", button(t("حفظ", "Save"),
+                   lambda: set_key(idle_path(), "battery_lock_seconds", lock.get_value_as_int() * 60)))
+
+    conf = "/etc/systemd/logind.conf.d/50-nema.conf"    # shows what this window saved before
+    lid_bat = combo(LID, get_key(conf, "HandleLidSwitch", "suspend"))
+    lid_ac = combo(LID, get_key(conf, "HandleLidSwitchExternalPower", "suspend"))
+    add(t("إغلاق الغطاء على البطارية", "Lid closed, on battery"), lid_bat)
+    add(t("إغلاق الغطاء على الكهرباء", "Lid closed, plugged in"), lid_ac)
+    add("", button(t("تطبيق", "Apply"),
+                   lambda: run(lid_command(lid_bat.get_active_id(), lid_ac.get_active_id()))))
+
+    zones = output(["timedatectl", "list-timezones"]).split()
+    zone = combo(zones, output(["timedatectl", "show", "-p", "Timezone", "--value"]))
+    zone.connect("changed", lambda c: run(["timedatectl", "set-timezone", c.get_active_id()]))
+    add(t("المنطقة الزمنية", "Time zone"), zone)
+    ntp = Gtk.Switch(halign=Gtk.Align.START)
+    ntp.set_active(output(["timedatectl", "show", "-p", "NTP", "--value"]) == "yes")
+    ntp.connect("notify::active", lambda s, _p: run(["timedatectl", "set-ntp", "true" if s.get_active() else "false"]))
+    add(t("ضبط الوقت تلقائياً", "Set time automatically"), ntp)
+    when = Gtk.Entry(placeholder_text="2026-12-22 14:30:00")
+    add(t("ضبط يدوي", "Set manually"), when)
+    add("", button(t("تغيير الوقت", "Change time"), lambda: run(["timedatectl", "set-time", when.get_text()])))
+
+    if shutil.which("xterm"):
+        for ar, en, action in (("تحديث النظام", "Update the system", "update"),
+                               ("تغيير كلمة السر", "Change password", "password")):
+            add("", button(t(ar, en), lambda a=action: subprocess.Popen(terminal_command(a), start_new_session=True)))
+
+    for ar, en, program in TOOLS:
+        if shutil.which(program):
+            add("", button(t(ar, en), lambda p=program: subprocess.Popen([p], start_new_session=True)))
+
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

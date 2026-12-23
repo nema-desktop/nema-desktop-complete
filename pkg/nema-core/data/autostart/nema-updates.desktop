@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Update notifications
+Exec=nema-updates
+TryExec=nema-updates
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=update-notifier
+X-Nema-Priority=10
+X-Nema-Phase=3

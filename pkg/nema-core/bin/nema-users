@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""nema-users: add, remove and change user accounts.  [--socket ID] embeds it in Nema Settings."""
+import os
+import re
+import subprocess
+import sys
+import threading
+
+AR = os.environ.get("LANG", "").startswith("ar")
+NAME = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
+ADD = ('useradd -m -s /bin/bash -c "$2" -- "$1" && chpasswd || exit 1; '
+       'if [ "$3" = wheel ]; then gpasswd -a "$1" wheel; fi')
+
+
+def t(ar, en):
+    return ar if AR else en
+
+
+def check(name, password=None, full=""):
+    """Returns an error text, or None."""
+    if not NAME.fullmatch(name):
+        return t("اسم المستخدم: حروف إنجليزية صغيرة وأرقام و - و _", "User name: small Latin letters, digits, - and _")
+    if any(c in full for c in ":\n\r"):
+        return t("الاسم الكامل فيه حرف غير مسموح", "The full name has a character that is not allowed")
+    if password is not None and (not password or "\n" in password or "\r" in password):
+        return t("اكتب كلمة سر", "Enter a password")
+    return None
+
+
+def parse_users(passwd, group):
+    """[(name, full name, is administrator)] for the accounts of people."""
+    admins = set()
+    for line in group.splitlines():
+        parts = line.split(":")
+        if len(parts) == 4 and parts[0] == "wheel":
+            admins = set(filter(None, parts[3].split(",")))
+    users = []
+    for line in passwd.splitlines():
+        p = line.split(":")
+        if len(p) == 7 and p[2].isdigit() and 1000 <= int(p[2]) < 60000 and not p[6].endswith(("nologin", "false")):
+            users.append((p[0], p[4].split(",")[0], p[0] in admins))
+    return users
+
+
+def add_command(name, password, full, admin):
+    error = check(name, password, full)
+    if error:
+        raise ValueError(error)
+    return ["pkexec", "sh", "-c", ADD, "sh", name, full, "wheel" if admin else "-"], "%s:%s\n" % (name, password)
+
+
+def may_change(users, name, me):
+    """Never remove or demote yourself or the last administrator."""
+    admins = [u for u, _f, a in users if a]
+    return name != me and admins != [name]
+
+
+def main():
+    import getpass
+
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    if "--socket" in sys.argv:
+        win = Gtk.Plug.new(int(sys.argv[sys.argv.index("--socket") + 1]))
+    else:
+        win = Gtk.Window(title=t("المستخدمون", "Users"), default_width=600, default_height=450)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=16)
+    win.add(box)
+    listing = Gtk.ListBox()
+    box.pack_start(listing, True, True, 0)
+
+    def read(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+
+    def users():
+        return parse_users(read("/etc/passwd"), read("/etc/group"))
+
+    def message(text, kind=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE):
+        d = Gtk.MessageDialog(message_type=kind, buttons=buttons, text=text)
+        answer = d.run()
+        d.destroy()
+        return answer
+
+    def run(argv, stdin=None):
+        def done(error):
+            if error:
+                message(error)
+            refresh()
+
+        def work():
+            try:
+                r = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=300)
+                GLib.idle_add(done, (r.stderr.strip() or argv[0]) if r.returncode else None)
+            except (OSError, subprocess.SubprocessError) as exc:
+                GLib.idle_add(done, str(exc))
+        threading.Thread(target=work, daemon=True).start()
+
+    def selected():
+        row = listing.get_selected_row()
+        return row.user if row else None
+
+    def ask(title, fields):
+        d = Gtk.Dialog(title=title)
+        d.add_buttons(t("إلغاء", "Cancel"), Gtk.ResponseType.CANCEL, t("موافق", "OK"), Gtk.ResponseType.OK)
+        entries = []
+        for label, hidden in fields:
+            d.get_content_area().add(Gtk.Label(label=label, xalign=0))
+            e = Gtk.Entry(visibility=not hidden)
+            d.get_content_area().add(e)
+            entries.append(e)
+        admin = Gtk.CheckButton(label=t("مسؤول", "Administrator"))
+        if len(fields) > 1:
+            d.get_content_area().add(admin)
+        d.show_all()
+        result = ([e.get_text() for e in entries], admin.get_active()) if d.run() == Gtk.ResponseType.OK else None
+        d.destroy()
+        return result
+
+    def add():
+        r = ask(t("مستخدم جديد", "New user"), [(t("اسم المستخدم", "User name"), False),
+                                               (t("الاسم الكامل", "Full name"), False),
+                                               (t("كلمة السر", "Password"), True)])
+        if r:
+            (name, full, password), admin = r
+            try:
+                run(*add_command(name, password, full, admin))
+            except ValueError as exc:
+                message(str(exc))
+
+    def password():
+        name = selected()
+        r = name and ask(t("كلمة سر جديدة", "New password"), [(t("كلمة السر", "Password"), True)])
+        if r:
+            value = r[0][0]
+            error = check(name, value)
+            if error:
+                message(error)
+            else:
+                run(["pkexec", "chpasswd"], "%s:%s\n" % (name, value))
+
+    def toggle_admin():
+        name = selected()
+        if not name:
+            return
+        is_admin = dict((u, a) for u, _f, a in users()).get(name)
+        if is_admin and not may_change(users(), name, getpass.getuser()):
+            return message(t("لا يمكن إلغاء صلاحيتك أو صلاحية آخر مسؤول", "You cannot demote yourself or the last administrator"))
+        run(["pkexec", "gpasswd", "-d" if is_admin else "-a", name, "wheel"])
+
+    def remove():
+        name = selected()
+        if not name:
+            return
+        if not may_change(users(), name, getpass.getuser()):
+            return message(t("لا يمكن حذف حسابك أو آخر مسؤول", "You cannot remove yourself or the last administrator"))
+        if message(t("حذف المستخدم %s؟ ملفاته ستبقى في مكانها.", "Remove the user %s? The files stay in place.") % name,
+                   Gtk.MessageType.QUESTION, Gtk.ButtonsType.OK_CANCEL) == Gtk.ResponseType.OK:
+            run(["pkexec", "userdel", "--", name])
+
+    def refresh():
+        for row in listing.get_children():
+            row.destroy()
+        for name, full, admin in users():
+            row = Gtk.ListBoxRow()
+            row.user = name
+            text = "%s  %s%s" % (full or name, "(%s)" % name, "  —  " + t("مسؤول", "Administrator") if admin else "")
+            row.add(Gtk.Label(label=text, xalign=0, margin=8))
+            listing.add(row)
+        listing.show_all()
+
+    bar = Gtk.Box(spacing=8)
+    for ar, en, action in (("إضافة", "Add", add), ("كلمة السر", "Password", password),
+                           ("مسؤول / عادي", "Administrator / standard", toggle_admin), ("حذف", "Remove", remove)):
+        b = Gtk.Button(label=t(ar, en))
+        b.connect("clicked", lambda _b, a=action: a())
+        bar.pack_start(b, False, False, 0)
+    box.pack_start(bar, False, False, 0)
+    win.connect("destroy", Gtk.main_quit)
+    refresh()
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

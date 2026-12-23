@@ -1,0 +1,58 @@
+# Nema Panel — ~/.config/nema/panel.conf
+# يتم تحميل التغييرات تلقائياً بمجرد حفظ الملف (بدون إعادة تشغيل الجلسة)
+
+position        = bottom        # top | bottom
+height          = 40            # بالبكسل المنطقي (يتضاعف حسب DPI)
+autohide        = false
+direction       = auto          # auto (حسب اللغة) | ltr | rtl
+group_windows   = false         # زر واحد لكل تطبيق له أكثر من نافذة
+opacity         = 1.0           # 0.2 .. 1.0 (يلزم Compositor)
+scale           = 0             # 0 = تلقائي من DPI، أو 1.5 / 2 ...
+theme           = nema          # nema | dark | light | nord
+# bg_color      = #1b2430
+# fg_color      = #e8eef5
+# accent_color  = #2fb7a4
+
+start_command   = nema-start
+start_label     = Nema
+session_command = nema-session -y logout   # يُستخدم لتسجيل الخروج إن وُجد، وإلا loginctl
+
+all_workspaces  = false         # عرض نوافذ كل المساحات في الشريط
+max_button_width = 200
+clock_format    = %H:%M
+date_format     = %d/%m/%Y
+week_start      = 6             # 0=الأحد ... 6=السبت
+shortcuts       = true          # Super+1..9 ، Super+Shift+1..9 ، Ctrl+Alt+Left/Right
+volume_step     = 5
+toast_timeout_ms = 5000
+
+notifications   = true          # خادم org.freedesktop.Notifications
+sni             = true          # StatusNotifierWatcher/Host
+xembed          = true          # الـ tray القديم
+
+tray_hide       =               # أسماء/Classes مفصولة بفاصلة
+
+# التطبيقات المثبتة:  pin = الاسم | الأمر | الأيقونة | WM_CLASS
+# pin = Files | thunar | system-file-manager | Thunar
+
+# ---- الباور (قائمة زر ⏻): lock / suspend / logout / restart / shutdown ----
+# الافتراضي يُكتشف تلقائياً: lock = أول locker مثبّت (nema-lock, xsecurelock, i3lock, slock, xscreensaver, light-locker...)
+# suspend/restart/shutdown = systemctl ثم loginctl ثم الأمر المباشر. أي سطر هنا يلغي الافتراضي.
+power_button    = true
+confirm_power   = true          # سؤال تأكيد قبل logout / restart / shutdown
+lock_on_suspend = true          # قفل الشاشة قبل التعليق
+# lock_command     = i3lock -c 1b2430
+# suspend_command  = systemctl suspend
+# logout_command   = nema-session -y logout
+# restart_command  = systemctl reboot
+# shutdown_command = systemctl poweroff
+
+# ---- لغة لوحة المفاتيح ----
+# kbd_layouts   = us,ara         # اتركه فارغاً لاستخدام إعداد النظام كما هو
+# kbd_options   = grp:alt_shift_toggle
+# كل لغات XKB متاحة من قائمة اللغات في اللوحة (زر اللغة ← كليك يمين ← إضافة أو حذف لغات). الشكل: us,ara(azerty),fr (4 لغات كحد أقصى في XKB)
+# kbd_switch    = grp:ctrl_shift_toggle   # اختصار XKB لتبديل اللغة (none = بدون) ؛ يُضبط أيضاً من الإعدادات
+# kbd_caps      = caps:escape             # سلوك Caps Lock: default | caps:escape | caps:swapescape | ctrl:nocaps | caps:backspace | caps:super | caps:none
+# kbd_repeat_delay = 250                  # تأخير تكرار الحرف بالمللي ثانية
+# kbd_repeat_rate  = 40                   # عدد مرات التكرار في الثانية
+kbd_shortcut    = super+space   # اختصار تبديل اللغة تحت إدارة اللوحة (none لتعطيله) ؛ Alt+Shift يتولاه XKB عبر kbd_options

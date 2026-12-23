@@ -1,0 +1,20 @@
+post_install() {
+    nema-hide-wm-sessions --hide
+    echo ":: Nema Desktop installed."
+    echo "   Log out and choose \"Nema Desktop\" in your display manager."
+    echo "   Your settings are created in ~/.config/nema at the first login."
+    echo "   Run 'nema-doctor' at any time to check the installation."
+    echo ":: To enable printing, Bluetooth and power profiles:"
+    echo "   sudo systemctl enable --now cups.socket bluetooth power-profiles-daemon"
+}
+
+post_upgrade() {
+    nema-hide-wm-sessions --hide
+    echo ":: Nema Desktop upgraded."
+    echo "   Your settings in ~/.config/nema are never overwritten. If a new default"
+    echo "   differs from your file, it is saved next to it as <name>.nema-new."
+}
+
+post_remove() {
+    echo ":: Nema Desktop removed. Your settings in ~/.config/nema were left in place."
+}

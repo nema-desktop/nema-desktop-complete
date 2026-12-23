@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Nema Settings (apply at login)
+Comment=Re-applies the stored settings: X resources, pointer devices, night light, wallpaper
+Exec=nemactl apply
+OnlyShowIn=Nema;
+NoDisplay=true

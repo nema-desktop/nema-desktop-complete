@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""nema-updates: tell the user when updates are waiting (checks every 6 hours; installs nothing)."""
+import os
+import subprocess
+import sys
+import time
+
+AR = os.environ.get("LANG", "").startswith("ar")
+
+
+def pending():
+    try:
+        r = subprocess.run(["checkupdates"], capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
+def notice(updates, seen):
+    """The text to show, or None when there is nothing new since the last notice."""
+    if not updates or set(updates) <= seen:
+        return None
+    return ("تحديثات متاحة: %d" if AR else "Updates available: %d") % len(updates)
+
+
+def main():
+    seen = set()
+    time.sleep(120)                     # let the session and the network start
+    while True:
+        updates = pending()
+        text = notice(updates, seen)
+        if text:
+            seen = set(updates)
+            try:
+                r = subprocess.run(["notify-send", "-a", "Nema", "-i", "system-software-update", "-w",
+                                    "-A", "open=" + ("فتح مركز البرامج" if AR else "Open Software"), "Nema", text],
+                                   capture_output=True, text=True, timeout=600)
+                if r.stdout.strip() == "open":
+                    subprocess.Popen(["nema-settings", "--page", "software"], start_new_session=True)
+            except (OSError, subprocess.SubprocessError) as exc:
+                print("nema-updates:", exc, file=sys.stderr)
+        time.sleep(6 * 3600)
+
+
+if __name__ == "__main__":
+    main()

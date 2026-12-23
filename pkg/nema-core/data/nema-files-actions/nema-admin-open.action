@@ -1,0 +1,7 @@
+[Action]
+Name=Open as Administrator
+Name[ar]=فتح كمسؤول
+Exec=nema-admin files %f
+Selection=one
+Folder=yes
+TryExec=nema-admin

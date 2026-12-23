@@ -1,0 +1,62 @@
+#!/bin/sh
+# nema-volume: change the volume from the keyboard and show the on-screen indicator.
+# Usage: nema-volume {up|down|mute|mic-mute}
+# Backends, first that works: wpctl (PipeWire), pactl (PulseAudio), amixer (ALSA).
+
+set -u
+
+step=5
+action="${1:-}"
+case "$action" in up|down|mute|mic-mute) ;; *) echo "Usage: nema-volume {up|down|mute|mic-mute}" >&2; exit 2 ;; esac
+t() { nema-t "$@" 2>/dev/null || echo "$1"; }
+
+osd() { # osd <percent> <muted yes|no>
+    if command -v nema-osd >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+        if [ "$2" = yes ]; then nema-osd volume "$1" muted && return 0
+        else nema-osd volume "$1" && return 0; fi
+    fi
+    command -v notify-send >/dev/null 2>&1 || return 0
+    if [ "$2" = yes ]; then
+        notify-send -a Nema -u low -t 1200 -h string:x-dunst-stack-tag:nema-volume -h int:value:0 "$(t Volume)" "$(t Muted)"
+    else
+        notify-send -a Nema -u low -t 1200 -h string:x-dunst-stack-tag:nema-volume -h int:value:"$1" "$(t Volume)" "$1%"
+    fi
+}
+
+if [ "$action" = mic-mute ]; then
+    if command -v wpctl >/dev/null 2>&1 && wpctl status >/dev/null 2>&1; then wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+    elif command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1; then pactl set-source-mute @DEFAULT_SOURCE@ toggle
+    elif command -v amixer >/dev/null 2>&1; then amixer -q set Capture toggle; fi
+    exit 0
+fi
+
+if command -v wpctl >/dev/null 2>&1 && wpctl status >/dev/null 2>&1; then
+    case "$action" in
+        up)   wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "${step}%+" ;;
+        down) wpctl set-volume @DEFAULT_AUDIO_SINK@ "${step}%-" ;;
+        mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    esac
+    out="$(wpctl get-volume @DEFAULT_AUDIO_SINK@)"          # "Volume: 0.45 [MUTED]"
+    vol="$(printf '%s' "$out" | awk '{printf "%d", $2*100+0.5}')"
+    case "$out" in *MUTED*) muted=yes ;; *) muted=no ;; esac
+elif command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1; then
+    case "$action" in
+        up)   pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ "+${step}%" ;;
+        down) pactl set-sink-volume @DEFAULT_SINK@ "-${step}%" ;;
+        mute) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+    esac
+    vol="$(pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -n 1 | tr -d '%')"
+    muted="$(pactl get-sink-mute @DEFAULT_SINK@ | awk '{print $2}')"
+elif command -v amixer >/dev/null 2>&1 && amixer get Master >/dev/null 2>&1; then
+    case "$action" in
+        up)   amixer -q set Master "${step}%+" unmute ;;
+        down) amixer -q set Master "${step}%-" ;;
+        mute) amixer -q set Master toggle ;;
+    esac
+    vol="$(amixer get Master | grep -o '[0-9]*%' | head -n 1 | tr -d '%')"
+    if amixer get Master | grep -q '\[off\]'; then muted=yes; else muted=no; fi
+else
+    command -v notify-send >/dev/null 2>&1 && notify-send -a Nema -u low -t 2000 "$(t Volume)" "$(t "No audio device found")"
+    exit 1
+fi
+osd "${vol:-0}" "${muted:-no}"

@@ -1,0 +1,1164 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: nema-files 0.4.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 09:38+0200\n"
+"PO-Revision-Date: 2026-12-15 08:00+0200\n"
+"Last-Translator: Helwan Linux\n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#: src/window.c:41
+msgid "Trash"
+msgstr "سلة المهملات"
+
+#: src/window.c:170 src/window.c:260 src/window.c:465 src/ops.c:340
+#: src/ops.c:880 src/props.c:245 src/archive.c:120 src/archive.c:261
+#: src/rename.c:185 src/desktop.c:573
+msgid "_Cancel"
+msgstr "إ_لغاء"
+
+#: src/window.c:170 src/props.c:247
+msgid "_OK"
+msgstr "_موافق"
+
+#: src/window.c:186
+msgid "Invalid name"
+msgstr "اسم غير صالح"
+
+#: src/window.c:186
+msgid "A name cannot contain “/” or be “.” or “..”."
+msgstr "لا يجوز أن يحتوي الاسم على «/» أو يكون «.» أو «..»."
+
+#: src/window.c:200 src/desktop.c:471
+msgid "New folder"
+msgstr "مجلد جديد"
+
+#: src/window.c:200 src/desktop.c:471
+msgid "New file"
+msgstr "ملف جديد"
+
+#: src/window.c:200
+msgid "New file.txt"
+msgstr "ملف جديد.txt"
+
+#: src/window.c:216
+msgid "Cannot create it"
+msgstr "تعذّر الإنشاء"
+
+#: src/window.c:230 src/ops.c:104 src/ops.c:112 src/desktop.c:501
+msgid "Rename"
+msgstr "إعادة تسمية"
+
+#: src/window.c:237 src/rename.c:161 src/desktop.c:514
+msgid "Cannot rename"
+msgstr "تعذّرت إعادة التسمية"
+
+#: src/window.c:258
+#, c-format
+msgid "Permanently delete %u item?"
+msgid_plural "Permanently delete %u items?"
+msgstr[0] "حذف %u عنصر نهائيًا؟"
+msgstr[1] "حذف عنصر واحد نهائيًا؟"
+msgstr[2] "حذف عنصرين نهائيًا؟"
+msgstr[3] "حذف %u عناصر نهائيًا؟"
+msgstr[4] "حذف %u عنصرًا نهائيًا؟"
+msgstr[5] "حذف %u عنصر نهائيًا؟"
+
+#: src/window.c:259 src/desktop.c:572
+msgid "This cannot be undone."
+msgstr "لا يمكن التراجع عن هذا."
+
+#: src/window.c:260 src/desktop.c:573
+msgid "_Delete"
+msgstr "_حذف"
+
+#: src/window.c:298
+msgid "Cannot open a terminal"
+msgstr "تعذّر فتح الطرفية"
+
+#: src/window.c:329 src/view.c:648 src/desktop.c:440 src/desktop.c:459
+msgid "Cannot open the file"
+msgstr "تعذّر فتح الملف"
+
+#: src/window.c:341
+msgid "Always use this application for this type of file"
+msgstr "استخدم هذا البرنامج دائمًا لهذا النوع من الملفات"
+
+#: src/window.c:350
+msgid "Cannot set the default application"
+msgstr "تعذّر تعيين البرنامج الافتراضي"
+
+#: src/window.c:398
+msgid "Cannot add the bookmark"
+msgstr "تعذّرت إضافة العلامة"
+
+#: src/window.c:428
+#, c-format
+msgid "Link to %s"
+msgstr "رابط إلى %s"
+
+#: src/window.c:431
+#, c-format
+msgid "Link to %s (%d)"
+msgstr "رابط إلى %s (%d)"
+
+#: src/window.c:440
+msgid "Cannot make a link"
+msgstr "تعذّر إنشاء الرابط"
+
+#: src/window.c:440
+msgid "Only files on this computer can be linked."
+msgstr "يمكن إنشاء روابط للملفات الموجودة على هذا الجهاز فقط."
+
+#: src/window.c:463
+msgid "Empty the trash?"
+msgstr "إفراغ سلة المهملات؟"
+
+#: src/window.c:464
+msgid "All items in the trash will be deleted for good."
+msgstr "سيتم حذف كل ما في السلة نهائيًا."
+
+#: src/window.c:465
+msgid "_Empty trash"
+msgstr "_إفراغ السلة"
+
+#: src/window.c:562
+msgid ""
+"# Nema Files shortcuts. Restart the program after changing this file.\n"
+"# One line per command: command=accelerator. Several keys: separate with commas.\n"
+"# An empty value turns a command's shortcut off. Examples of accelerators: <Control>d, <Alt>F4, F9\n"
+"# Commands that have no key by default can be given one here: compress, network, extract, copypath...\n"
+"\n"
+"[shortcuts]\n"
+msgstr ""
+"# اختصارات Nema Files. أعد تشغيل البرنامج بعد تعديل هذا الملف.\n"
+"# سطر لكل أمر: الأمر=الاختصار. لعدة اختصارات افصل بينها بفاصلة.\n"
+"# القيمة الفارغة تلغي اختصار الأمر. أمثلة: <Control>d, <Alt>F4, F9\n"
+"# يمكنك هنا إعطاء مفتاح لأوامر بلا مفتاح افتراضي: compress, network, extract, copypath...\n"
+"\n"
+"[shortcuts]\n"
+
+#: src/window.c:579
+msgid "Cannot open the shortcuts file"
+msgstr "تعذّر فتح ملف الاختصارات"
+
+#: src/window.c:696
+msgid "Connect to server"
+msgstr "الاتصال بخادم"
+
+#: src/window.c:702
+msgid "Cannot connect"
+msgstr "تعذّر الاتصال"
+
+#: src/window.c:702
+msgid ""
+"Enter an address such as smb://server/share, sftp://host or ftp://host."
+msgstr "اكتب عنوانًا مثل smb://server/share أو sftp://host أو ftp://host."
+
+#: src/window.c:749 src/desktop.c:706
+#, c-format
+msgid "Undo: %s"
+msgstr "تراجع: %s"
+
+#: src/window.c:749 src/window.c:1085 src/desktop.c:706
+msgid "Undo"
+msgstr "تراجع"
+
+#: src/window.c:755 src/desktop.c:707
+#, c-format
+msgid "Redo: %s"
+msgstr "إعادة: %s"
+
+#: src/window.c:755 src/window.c:1086 src/desktop.c:707
+msgid "Redo"
+msgstr "إعادة"
+
+#: src/window.c:785
+msgid "Other application…"
+msgstr "برنامج آخر…"
+
+#: src/window.c:787
+msgid "Open with"
+msgstr "فتح بواسطة"
+
+#: src/window.c:822 src/ops.c:829
+msgid "Restore"
+msgstr "استعادة"
+
+#: src/window.c:823 src/window.c:855 src/desktop.c:699
+msgid "Delete permanently"
+msgstr "حذف نهائي"
+
+#: src/window.c:824 src/window.c:867 src/desktop.c:712
+msgid "Select all"
+msgstr "تحديد الكل"
+
+#: src/window.c:826
+msgid "Empty trash"
+msgstr "إفراغ السلة"
+
+#: src/window.c:828 src/desktop.c:683
+msgid "Open"
+msgstr "فتح"
+
+#: src/window.c:830
+msgid "Open in new tab"
+msgstr "فتح في تبويب جديد"
+
+#: src/window.c:831
+msgid "Open in new window"
+msgstr "فتح في نافذة جديدة"
+
+#: src/window.c:834 src/window.c:869 src/desktop.c:685 src/desktop.c:715
+msgid "Open terminal here"
+msgstr "فتح طرفية هنا"
+
+#: src/window.c:836 src/desktop.c:687
+msgid "Cut"
+msgstr "قص"
+
+#: src/window.c:837 src/ops.c:829 src/desktop.c:688
+msgid "Copy"
+msgstr "نسخ"
+
+#: src/window.c:839 src/desktop.c:690
+msgid "Paste into folder"
+msgstr "لصق داخل المجلد"
+
+#: src/window.c:840 src/desktop.c:691
+msgid "Rename…"
+msgstr "إعادة تسمية…"
+
+#: src/window.c:841
+msgid "Make link"
+msgstr "إنشاء رابط"
+
+#: src/window.c:842 src/desktop.c:692
+msgid "Copy path"
+msgstr "نسخ المسار"
+
+#: src/window.c:844 src/desktop.c:694
+msgid "Compress…"
+msgstr "ضغط…"
+
+#: src/window.c:848 src/desktop.c:696
+msgid "Extract here"
+msgstr "فك الضغط هنا"
+
+#: src/window.c:852 src/window.c:870 src/window.c:1099
+msgid "Add to bookmarks"
+msgstr "إضافة إلى المفضلة"
+
+#: src/window.c:854 src/ops.c:829 src/desktop.c:698
+msgid "Move to trash"
+msgstr "نقل إلى سلة المهملات"
+
+#: src/window.c:857 src/desktop.c:701
+msgid "New folder…"
+msgstr "مجلد جديد…"
+
+#: src/window.c:858 src/desktop.c:702
+msgid "New file…"
+msgstr "ملف جديد…"
+
+#: src/window.c:860 src/desktop.c:704
+msgid "Paste"
+msgstr "لصق"
+
+#: src/window.c:874 src/props.c:244 src/desktop.c:718
+msgid "Properties"
+msgstr "الخصائص"
+
+#: src/window.c:920
+msgid "Folder not found"
+msgstr "المجلد غير موجود"
+
+#: src/window.c:1065
+msgid "(none)"
+msgstr "(لا يوجد)"
+
+#: src/window.c:1088
+msgid "New tab"
+msgstr "تبويب جديد"
+
+#: src/window.c:1089
+msgid "New window"
+msgstr "نافذة جديدة"
+
+#: src/window.c:1091
+msgid "Show hidden files"
+msgstr "إظهار الملفات المخفية"
+
+#: src/window.c:1092 src/window.c:1209
+msgid "Icon view"
+msgstr "عرض الأيقونات"
+
+#: src/window.c:1093
+msgid "Preview pane"
+msgstr "لوحة المعاينة"
+
+#: src/window.c:1095
+msgid "Recent places"
+msgstr "الأماكن الأخيرة"
+
+#: src/window.c:1097
+msgid "Network"
+msgstr "الشبكة"
+
+#: src/window.c:1098
+msgid "Connect to server…"
+msgstr "الاتصال بخادم…"
+
+#: src/window.c:1101
+msgid "Sidebar"
+msgstr "الشريط الجانبي"
+
+#: src/window.c:1104
+msgid "Show Desktop"
+msgstr "إظهار سطح المكتب"
+
+#: src/window.c:1105
+msgid "Show Trash"
+msgstr "إظهار سلة المهملات"
+
+#: src/window.c:1108
+msgid "Keyboard shortcuts…"
+msgstr "اختصارات لوحة المفاتيح…"
+
+#: src/window.c:1110
+msgid "Reload"
+msgstr "إعادة تحميل"
+
+#: src/window.c:1117
+msgid "Menu"
+msgstr "القائمة"
+
+#: src/window.c:1187
+msgid "Back"
+msgstr "رجوع"
+
+#: src/window.c:1188
+msgid "Forward"
+msgstr "تقدّم"
+
+#: src/window.c:1189
+msgid "Parent folder"
+msgstr "المجلد الأعلى"
+
+#: src/window.c:1195
+msgid "Home"
+msgstr "المنزل"
+
+#: src/window.c:1213
+msgid "Filter this folder (Ctrl+F)"
+msgstr "تصفية هذا المجلد (Ctrl+F)"
+
+#: src/window.c:1221
+msgid "Include subfolders"
+msgstr "البحث في المجلدات الفرعية"
+
+#: src/view.c:48
+#, c-format
+msgid "%d of %d selected"
+msgstr "تم تحديد %d من %d"
+
+#: src/view.c:50
+#, c-format
+msgid "First %d results shown"
+msgstr "أول %d نتيجة معروضة"
+
+#: src/view.c:52
+#, c-format
+msgid "%d result"
+msgid_plural "%d results"
+msgstr[0] "%d نتيجة"
+msgstr[1] "نتيجة واحدة (%d)"
+msgstr[2] "نتيجتان (%d)"
+msgstr[3] "%d نتائج"
+msgstr[4] "%d نتيجة"
+msgstr[5] "%d نتيجة"
+
+#: src/view.c:54
+#, c-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "لا عناصر"
+msgstr[1] "عنصر واحد"
+msgstr[2] "عنصران"
+msgstr[3] "%d عناصر"
+msgstr[4] "%d عنصرًا"
+msgstr[5] "%d عنصر"
+
+#: src/view.c:56
+#, c-format
+msgid "%s · %s free"
+msgstr "%s · %s متاحة"
+
+#: src/view.c:282
+msgid "Connecting…"
+msgstr "جارٍ الاتصال…"
+
+#: src/view.c:451
+msgid "Searching…"
+msgstr "جارٍ البحث…"
+
+#: src/view.c:511
+msgid "Loading…"
+msgstr "جارٍ التحميل…"
+
+#: src/view.c:642
+msgid "This file is in the trash"
+msgstr "هذا الملف في سلة المهملات"
+
+#: src/view.c:642
+msgid "Restore it first, then open it."
+msgstr "استعده أولًا ثم افتحه."
+
+#: src/view.c:1198 src/props.c:274
+msgid "Name"
+msgstr "الاسم"
+
+#: src/view.c:1199 src/props.c:277
+msgid "Size"
+msgstr "الحجم"
+
+#: src/view.c:1200 src/props.c:275
+msgid "Type"
+msgstr "النوع"
+
+#: src/view.c:1201 src/props.c:279
+msgid "Modified"
+msgstr "آخر تعديل"
+
+#: src/ops.c:117
+msgid "Create"
+msgstr "إنشاء"
+
+#: src/ops.c:207
+#, c-format
+msgid "%s (copy)%s"
+msgstr "%s (نسخة)%s"
+
+#: src/ops.c:208
+#, c-format
+msgid "%s (copy %d)%s"
+msgstr "%s (نسخة %d)%s"
+
+#: src/ops.c:308
+msgid "Folder"
+msgstr "مجلد"
+
+#: src/ops.c:312
+#, c-format
+msgid "%s, modified %s"
+msgstr "%s، تاريخ التعديل %s"
+
+#: src/ops.c:337
+#, c-format
+msgid "A folder named “%s” already exists here"
+msgstr "يوجد هنا مجلد بنفس الاسم «%s»"
+
+#: src/ops.c:338
+#, c-format
+msgid "A file named “%s” already exists here"
+msgstr "يوجد هنا ملف بنفس الاسم «%s»"
+
+#: src/ops.c:339
+#, c-format
+msgid ""
+"Existing: %s\n"
+"New: %s"
+msgstr ""
+"الموجود: %s\n"
+"الجديد: %s"
+
+#: src/ops.c:341
+msgid "_Skip"
+msgstr "_تخطي"
+
+#: src/ops.c:342
+msgid "Keep _both"
+msgstr "الاحتفاظ بال_اثنين"
+
+#: src/ops.c:344
+msgid "_Merge"
+msgstr "_دمج"
+
+#: src/ops.c:344
+msgid "_Replace"
+msgstr "است_بدال"
+
+#: src/ops.c:347
+msgid "Apply to all remaining conflicts"
+msgstr "تطبيق على باقي حالات التعارض"
+
+#: src/ops.c:417
+msgid "Special files cannot be copied"
+msgstr "لا يمكن نسخ الملفات الخاصة"
+
+#: src/ops.c:421
+msgid "The item no longer exists"
+msgstr "العنصر لم يعد موجودًا"
+
+#: src/ops.c:447
+msgid "A folder and a file cannot replace each other"
+msgstr "لا يمكن لمجلد وملف أن يحل أحدهما محل الآخر"
+
+#: src/ops.c:581
+msgid "A folder cannot be put inside itself"
+msgstr "لا يمكن وضع المجلد داخل نفسه"
+
+#: src/ops.c:648
+msgid "The original location is unknown"
+msgstr "المكان الأصلي غير معروف"
+
+#: src/ops.c:695
+msgid "The item is no longer in the trash"
+msgstr "العنصر لم يعد في سلة المهملات"
+
+#: src/ops.c:758
+msgid "failed"
+msgstr "فشل"
+
+#: src/ops.c:775
+#, c-format
+msgid "… and %u more\n"
+msgstr "… و%u آخرين\n"
+
+#: src/ops.c:783
+#, c-format
+msgid "%d s"
+msgstr "%d ث"
+
+#: src/ops.c:785
+#, c-format
+msgid "%d min %d s"
+msgstr "%d د %d ث"
+
+#: src/ops.c:786
+#, c-format
+msgid "%d h %d min"
+msgstr "%d س %d د"
+
+#: src/ops.c:807
+#, c-format
+msgid "%s of %s · %s/s · %s left"
+msgstr "%s من %s · %s/ث · متبقي %s"
+
+#: src/ops.c:810
+#, c-format
+msgid "%s of %s"
+msgstr "%s من %s"
+
+#: src/ops.c:829
+msgid "Move"
+msgstr "نقل"
+
+#: src/ops.c:837
+msgid "Some items could not be processed"
+msgstr "تعذّرت معالجة بعض العناصر"
+
+#: src/ops.c:873
+msgid "Copying"
+msgstr "جارٍ النسخ"
+
+#: src/ops.c:873
+msgid "Moving"
+msgstr "جارٍ النقل"
+
+#: src/ops.c:873
+msgid "Moving to trash"
+msgstr "جارٍ النقل إلى السلة"
+
+#: src/ops.c:873
+msgid "Deleting"
+msgstr "جارٍ الحذف"
+
+#: src/ops.c:874
+msgid "Restoring"
+msgstr "جارٍ الاستعادة"
+
+#: src/ops.c:874
+msgid "Undoing"
+msgstr "جارٍ التراجع"
+
+#: src/ops.c:874
+msgid "Redoing"
+msgstr "جارٍ الإعادة"
+
+#: src/settings.c:110
+msgid "Settings could not be saved"
+msgstr "تعذّر حفظ الإعدادات"
+
+#: src/props.c:104
+#, c-format
+msgid ""
+"%u item could not be changed.\n"
+"%s"
+msgid_plural ""
+"%u items could not be changed.\n"
+"%s"
+msgstr[0] ""
+"تعذّر تغيير %u عنصر.\n"
+"%s"
+msgstr[1] ""
+"تعذّر تغيير %u عنصر.\n"
+"%s"
+msgstr[2] ""
+"تعذّر تغيير %u عنصر.\n"
+"%s"
+msgstr[3] ""
+"تعذّر تغيير %u عناصر.\n"
+"%s"
+msgstr[4] ""
+"تعذّر تغيير %u عنصرًا.\n"
+"%s"
+msgstr[5] ""
+"تعذّر تغيير %u عنصر.\n"
+"%s"
+
+#: src/props.c:106 src/props.c:174
+msgid "Cannot change the permissions"
+msgstr "تعذّر تغيير الصلاحيات"
+
+#. the folder itself does not count
+#: src/props.c:129
+#, c-format
+msgid "%s, %lu item"
+msgid_plural "%s, %lu items"
+msgstr[0] "%s، لا عناصر"
+msgstr[1] "%s، عنصر واحد"
+msgstr[2] "%s، عنصران"
+msgstr[3] "%s، %lu عناصر"
+msgstr[4] "%s، %lu عنصرًا"
+msgstr[5] "%s، %lu عنصر"
+
+#: src/props.c:183 src/props.c:194
+msgid "Cannot change the owner"
+msgstr "تعذّر تغيير المالك"
+
+#: src/props.c:189 src/props.c:200
+msgid "Cannot change the group"
+msgstr "تعذّر تغيير المجموعة"
+
+#: src/props.c:245
+msgid "_Close"
+msgstr "_إغلاق"
+
+#: src/props.c:277
+msgid "Calculating…"
+msgstr "جارٍ الحساب…"
+
+#: src/props.c:278
+msgid "Location"
+msgstr "المكان"
+
+#: src/props.c:280
+msgid "Accessed"
+msgstr "آخر وصول"
+
+#: src/props.c:284 src/props.c:297 src/props.c:320
+msgid "Owner"
+msgstr "المالك"
+
+#: src/props.c:284 src/props.c:320
+msgid "Group"
+msgstr "المجموعة"
+
+#: src/props.c:301
+msgid "Free space on this disk"
+msgstr "المساحة المتاحة على القرص"
+
+#: src/props.c:313
+msgid "Permissions"
+msgstr "الصلاحيات"
+
+#: src/props.c:319
+msgid "Read"
+msgstr "قراءة"
+
+#: src/props.c:319
+msgid "Write"
+msgstr "كتابة"
+
+#: src/props.c:319
+msgid "Execute"
+msgstr "تنفيذ"
+
+#: src/props.c:320
+msgid "Others"
+msgstr "الآخرون"
+
+#: src/props.c:340
+msgid "Apply to enclosed items"
+msgstr "تطبيق على المحتويات"
+
+#: src/preview.c:126
+msgid "To preview PDF files, install poppler (pdftoppm)."
+msgstr "لمعاينة ملفات PDF ثبّت poppler (pdftoppm)."
+
+#: src/preview.c:179
+msgid ""
+"\n"
+"… (only the beginning is shown)"
+msgstr ""
+"\n"
+"… (يظهر البداية فقط)"
+
+#: src/preview.c:199 src/preview.c:246
+msgid "Select a file to preview it."
+msgstr "اختر ملفًا لمعاينته."
+
+#: src/archive.c:43 src/archive.c:163 src/archive.c:165 src/archive.c:179
+msgid "Cannot extract"
+msgstr "تعذّر فك الضغط"
+
+#: src/archive.c:43 src/archive.c:206 src/archive.c:218 src/archive.c:257
+msgid "Cannot compress"
+msgstr "تعذّر الضغط"
+
+#: src/archive.c:81
+msgid "The tool reported an error"
+msgstr "أبلغت الأداة عن خطأ"
+
+#: src/archive.c:163
+msgid "Only files on this computer can be extracted."
+msgstr "يمكن فك ضغط الملفات الموجودة على هذا الجهاز فقط."
+
+#: src/archive.c:177
+msgid "Extracting"
+msgstr "جارٍ فك الضغط"
+
+#: src/archive.c:179
+msgid "Install libarchive (bsdtar) to extract this file."
+msgstr "ثبّت libarchive (bsdtar) لفك ضغط هذا الملف."
+
+#: src/archive.c:206
+msgid "Select items from one folder."
+msgstr "اختر عناصر من مجلد واحد."
+
+#: src/archive.c:218
+msgid "Only files on this computer can be compressed."
+msgstr "يمكن ضغط الملفات الموجودة على هذا الجهاز فقط."
+
+#: src/archive.c:218 src/archive.c:257
+msgid "Install libarchive (bsdtar) or zip."
+msgstr "ثبّت libarchive (bsdtar) أو zip."
+
+#: src/archive.c:243
+msgid "Compressing"
+msgstr "جارٍ الضغط"
+
+#: src/archive.c:260
+msgid "Compress"
+msgstr "ضغط"
+
+#: src/archive.c:261
+msgid "_Compress"
+msgstr "_ضغط"
+
+#: src/archive.c:269
+msgid "Archive"
+msgstr "أرشيف"
+
+#: src/archive.c:275
+msgid "Archive name:"
+msgstr "اسم الأرشيف:"
+
+#: src/rename.c:64
+msgid "A name is empty or contains “/”."
+msgstr "اسم فارغ أو يحتوي على «/»."
+
+#: src/rename.c:66
+msgid "Two items would get the same name."
+msgstr "عنصران سيحصلان على الاسم نفسه."
+
+#: src/rename.c:88
+msgid "A name is already used in this folder."
+msgstr "اسم مستخدم بالفعل في هذا المجلد."
+
+#: src/rename.c:184
+msgid "Rename items"
+msgstr "إعادة تسمية العناصر"
+
+#: src/rename.c:185
+msgid "_Rename"
+msgstr "_إعادة تسمية"
+
+#: src/rename.c:194
+msgid "Find and replace"
+msgstr "بحث واستبدال"
+
+#: src/rename.c:195
+msgid "Number sequence"
+msgstr "ترقيم متسلسل"
+
+#: src/rename.c:208
+msgid "Find:"
+msgstr "بحث عن:"
+
+#: src/rename.c:210
+msgid "Replace with:"
+msgstr "استبدال بـ:"
+
+#: src/rename.c:219
+msgid "Item {n}"
+msgstr "عنصر {n}"
+
+#: src/rename.c:224
+msgid "Name ({n} = number):"
+msgstr "الاسم ({n} = الرقم):"
+
+#: src/rename.c:226
+msgid "Start at:"
+msgstr "البدء من:"
+
+#: src/rename.c:228
+msgid "Digits:"
+msgstr "عدد الخانات:"
+
+#: src/rename.c:234
+msgid "Current name"
+msgstr "الاسم الحالي"
+
+#: src/rename.c:235
+msgid "New name"
+msgstr "الاسم الجديد"
+
+#: src/desktop.c:435
+msgid "Cannot start the program"
+msgstr "تعذّر تشغيل البرنامج"
+
+#: src/desktop.c:488
+msgid "Cannot create the folder"
+msgstr "تعذّر إنشاء المجلد"
+
+#: src/desktop.c:488
+msgid "Cannot create the file"
+msgstr "تعذّر إنشاء الملف"
+
+#: src/desktop.c:571
+msgid "Delete the selected items permanently?"
+msgstr "حذف العناصر المحددة نهائيًا؟"
+
+#: src/desktop.c:684
+msgid "Open with…"
+msgstr "فتح بواسطة…"
+
+#: src/desktop.c:714
+msgid "Arrange icons by name"
+msgstr "ترتيب الأيقونات حسب الاسم"
+
+msgid "(no bookmarks)"
+msgstr "(لا توجد إشارات)"
+
+msgid "About Nema Files"
+msgstr "عن مدير ملفات نيما"
+
+msgid "Access Date"
+msgstr "تاريخ الوصول"
+
+msgid "Add Bookmark"
+msgstr "إضافة إشارة"
+
+msgid "Cannot open as administrator"
+msgstr "تعذر الفتح بصلاحيات المدير"
+
+msgid "Close All Windows"
+msgstr "إغلاق كل النوافذ"
+
+msgid "Close Tab"
+msgstr "إغلاق التبويب"
+
+msgid "Close Window"
+msgstr "إغلاق النافذة"
+
+msgid "Computer"
+msgstr "الحاسوب"
+
+msgid "Connect to Server…"
+msgstr "الاتصال بخادم…"
+
+msgid "Copy Location"
+msgstr "نسخ المسار"
+
+msgid "Copy to Other Pane"
+msgstr "نسخ إلى اللوحة الأخرى"
+
+msgid "Delete Permanently"
+msgstr "حذف نهائي"
+
+msgid "Deselect Items Matching…"
+msgstr "إلغاء تحديد العناصر المطابقة…"
+
+msgid "Deselect items matching"
+msgstr "إلغاء تحديد العناصر المطابقة"
+
+msgid "Desktop"
+msgstr "سطح المكتب"
+
+msgid "Documents"
+msgstr "المستندات"
+
+msgid "Downloads"
+msgstr "التنزيلات"
+
+msgid "Duplicate"
+msgstr "تكرار"
+
+msgid "Edit Bookmarks…"
+msgstr "تحرير الإشارات…"
+
+msgid "Empty Trash"
+msgstr "إفراغ سلة المهملات"
+
+msgid "Enter Location…"
+msgstr "إدخال مسار…"
+
+msgid "Extract Here"
+msgstr "فك الضغط هنا"
+
+msgid "Icons"
+msgstr "أيقونات"
+
+msgid "Invert Selection"
+msgstr "عكس التحديد"
+
+msgid "Keyboard Shortcuts…"
+msgstr "اختصارات لوحة المفاتيح…"
+
+msgid "List"
+msgstr "قائمة"
+
+msgid "Make Link"
+msgstr "إنشاء رابط"
+
+msgid "Menu Bar"
+msgstr "شريط القوائم"
+
+msgid "Modification Date"
+msgstr "تاريخ التعديل"
+
+msgid "Move to Other Pane"
+msgstr "نقل إلى اللوحة الأخرى"
+
+msgid "Move to Trash"
+msgstr "نقل إلى سلة المهملات"
+
+msgid "Music"
+msgstr "الموسيقى"
+
+msgid "New Empty File"
+msgstr "ملف فارغ جديد"
+
+msgid "New Folder"
+msgstr "مجلد جديد"
+
+msgid "New Tab"
+msgstr "تبويب جديد"
+
+msgid "New Window"
+msgstr "نافذة جديدة"
+
+msgid "No item in this folder matches the pattern."
+msgstr "لا يوجد عنصر في هذا المجلد يطابق النمط."
+
+msgid "No match"
+msgstr "لا توجد مطابقة"
+
+msgid "Normal Size"
+msgstr "الحجم العادي"
+
+msgid "Only local folders can be opened this way."
+msgstr "لا يمكن فتح إلا المجلدات المحلية بهذه الطريقة."
+
+msgid "Open With Other Application…"
+msgstr "فتح بتطبيق آخر…"
+
+msgid "Open as Administrator"
+msgstr "فتح كمدير"
+
+msgid "Open in New Tab"
+msgstr "فتح في تبويب جديد"
+
+msgid "Open in New Window"
+msgstr "فتح في نافذة جديدة"
+
+msgid "Open in Terminal"
+msgstr "فتح في الطرفية"
+
+msgid "Paste Into Folder"
+msgstr "لصق داخل المجلد"
+
+msgid "Pictures"
+msgstr "الصور"
+
+msgid "Press F3 to open a second pane."
+msgstr "اضغط F3 لفتح لوحة ثانية."
+
+msgid "Preview Pane"
+msgstr "لوحة المعاينة"
+
+msgid "Recent Places"
+msgstr "الأماكن الأخيرة"
+
+msgid "Restore from Trash"
+msgstr "استعادة من المهملات"
+
+msgid "Reverse Order"
+msgstr "ترتيب عكسي"
+
+msgid "Search…"
+msgstr "بحث…"
+
+msgid "Select All"
+msgstr "تحديد الكل"
+
+msgid "Select Items Matching…"
+msgstr "تحديد العناصر المطابقة…"
+
+msgid "Select items matching"
+msgstr "تحديد العناصر المطابقة"
+
+msgid "Show / hide menu bar"
+msgstr "إظهار / إخفاء شريط القوائم"
+
+msgid "Show Hidden Files"
+msgstr "إظهار الملفات المخفية"
+
+msgid "Show This Folder in Other Pane"
+msgstr "عرض هذا المجلد في اللوحة الأخرى"
+
+msgid "Sidebar Places"
+msgstr "أماكن الشريط الجانبي"
+
+msgid "Sort By"
+msgstr "ترتيب حسب"
+
+msgid "Split View"
+msgstr "عرض مقسوم"
+
+msgid "Split view is off"
+msgstr "العرض المقسوم مغلق"
+
+msgid "Status Bar"
+msgstr "شريط الحالة"
+
+msgid "The file manager of Nema Desktop."
+msgstr "مدير ملفات سطح مكتب نيما."
+
+msgid "Toolbar"
+msgstr "شريط الأدوات"
+
+msgid "Type a path (Ctrl+L)"
+msgstr "اكتب مساراً (Ctrl+L)"
+
+msgid "Up"
+msgstr "أعلى"
+
+msgid "Videos"
+msgstr "الفيديو"
+
+msgid "Visible Columns"
+msgstr "الأعمدة الظاهرة"
+
+msgid "Zoom In"
+msgstr "تكبير"
+
+msgid "Zoom Out"
+msgstr "تصغير"
+
+msgid "_Bookmarks"
+msgstr "_الإشارات"
+
+msgid "_Edit"
+msgstr "_تحرير"
+
+msgid "_File"
+msgstr "_ملف"
+
+msgid "_Go"
+msgstr "_انتقال"
+
+msgid "_Help"
+msgstr "_مساعدة"
+
+msgid "_View"
+msgstr "_عرض"
+
+msgid "nema-files must be installed in PATH."
+msgstr "يجب تثبيت nema-files داخل PATH."
+
+msgid "pkexec (polkit) is not installed."
+msgstr "pkexec (polkit) غير مثبت."
+
+msgid "(put files into the Templates folder)"
+msgstr "(ضع ملفات في مجلد القوالب Templates)"
+
+msgid "Calculate MD5 / SHA-1 / SHA-256"
+msgstr "حساب MD5 / SHA-1 / SHA-256"
+
+msgid "Move to…"
+msgstr "نقل إلى…"
+
+msgid "Open Scripts Folder"
+msgstr "فتح مجلد السكربتات"
+
+msgid "Scripts"
+msgstr "سكربتات"
+
+msgid "Cannot run the action"
+msgstr "تعذر تشغيل الإجراء"
+
+msgid "Copy to…"
+msgstr "نسخ إلى…"
+
+msgid "Cannot create the document"
+msgstr "تعذر إنشاء المستند"
+
+msgid "Paste a checksum to compare"
+msgstr "الصق بصمة للمقارنة"
+
+msgid "Checksums"
+msgstr "بصمات الملف"
+
+msgid "Open Actions Folder"
+msgstr "فتح مجلد الإجراءات"
+
+msgid "✔ matches"
+msgstr "✔ مطابقة"
+
+msgid "✘ does not match"
+msgstr "✘ غير مطابقة"
+
+msgid "Cannot read the file."
+msgstr "تعذرت قراءة الملف."
+
+msgid "New Document"
+msgstr "مستند جديد"
+
+msgid "Auto-Empty Trash…"
+msgstr "إفراغ المهملات تلقائياً…"
+
+msgid "Search inside files"
+msgstr "بحث داخل الملفات"
+
+msgid "Empty the trash by itself after how many days? (0 = never)"
+msgstr "إفراغ المهملات تلقائياً بعد كم يوماً؟ (0 = أبداً)"
+
+#: src/desktop.c
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: src/desktop.c
+msgid "Cannot open Settings"
+msgstr "تعذّر فتح الإعدادات"
+
+msgid "This PC"
+msgstr "هذا الكمبيوتر"

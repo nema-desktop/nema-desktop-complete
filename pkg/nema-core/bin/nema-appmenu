@@ -1,0 +1,120 @@
+#!/usr/bin/python3
+"""nema-appmenu: the "Applications" menu of the classic IceWM menu, made from the installed .desktop files.
+
+Used as:  menuprog "Applications" applications-other nema-appmenu
+It prints IceWM menu syntax, one submenu per category. Nothing outside the standard library is needed.
+"""
+import os
+import re
+import shutil
+import sys
+
+GROUPS = (  # (main category, title, icon), first match wins
+    ("AudioVideo", "Multimedia", "applications-multimedia"),
+    ("Audio", "Multimedia", "applications-multimedia"),
+    ("Video", "Multimedia", "applications-multimedia"),
+    ("Development", "Development", "applications-development"),
+    ("Education", "Education", "applications-science"),
+    ("Game", "Games", "applications-games"),
+    ("Graphics", "Graphics", "applications-graphics"),
+    ("Network", "Internet", "applications-internet"),
+    ("Office", "Office", "applications-office"),
+    ("Science", "Science", "applications-science"),
+    ("Settings", "Settings", "preferences-system"),
+    ("System", "System", "applications-system"),
+    ("Utility", "Accessories", "applications-accessories"),
+)
+OTHER = ("Other", "applications-other")
+CODES = re.compile(r"%[fFuUdDnNickvm]")
+
+
+def data_dirs(env=os.environ):
+    home = env.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    dirs = [home] + [d for d in (env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+    return [os.path.join(d, "applications") for d in dirs]
+
+
+def read_entry(path, lang):
+    """The [Desktop Entry] keys of one file (the localized Name wins), or None."""
+    keys, inside = {}, False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    inside = line == "[Desktop Entry]"
+                elif inside and "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    keys[k.strip()] = v.strip()
+    except OSError:
+        return None
+    if not keys:
+        return None
+    for key in ("Name[%s]" % lang, "Name[%s]" % lang.split("_")[0]):
+        if keys.get(key):
+            keys["Name"] = keys[key]
+            break
+    return keys
+
+
+def shown(keys, desktops):
+    if keys.get("Type", "Application") != "Application" or not keys.get("Name") or not keys.get("Exec"):
+        return False
+    if keys.get("NoDisplay", "").lower() == "true" or keys.get("Hidden", "").lower() == "true":
+        return False
+    only = [x for x in keys.get("OnlyShowIn", "").split(";") if x]
+    if only and not set(only) & desktops:
+        return False
+    if set(x for x in keys.get("NotShowIn", "").split(";") if x) & desktops:
+        return False
+    try_exec = keys.get("TryExec", "")
+    return not try_exec or shutil.which(try_exec) is not None
+
+
+def command(keys):
+    cmd = CODES.sub("", keys["Exec"]).replace("%%", "%").strip()
+    cmd = re.sub(r"\s+", " ", cmd)
+    return "nema-open terminal -e %s" % cmd if keys.get("Terminal", "").lower() == "true" else cmd
+
+
+def group_of(keys):
+    cats = [c for c in keys.get("Categories", "").split(";") if c]
+    for cat, title, icon in GROUPS:
+        if cat in cats:
+            return title, icon
+    return OTHER
+
+
+def quote(text):
+    return text.replace('"', "'").replace("\\", "")
+
+
+def build(env=os.environ):
+    lang = (env.get("LC_ALL") or env.get("LC_MESSAGES") or env.get("LANG") or "C").split(".")[0].split("@")[0]
+    desktops = set((env.get("XDG_CURRENT_DESKTOP") or "Nema").split(":")) | {"Nema"}
+    seen, menus = set(), {}
+    for folder in data_dirs(env):
+        for root, _dirs, files in os.walk(folder):
+            for name in sorted(files):
+                if not name.endswith(".desktop"):
+                    continue
+                ident = os.path.relpath(os.path.join(root, name), folder).replace(os.sep, "-")
+                if ident in seen:
+                    continue
+                seen.add(ident)
+                keys = read_entry(os.path.join(root, name), lang)
+                if not keys or not shown(keys, desktops):
+                    continue
+                title, icon = group_of(keys)
+                menus.setdefault((title, icon), []).append((keys["Name"], keys.get("Icon") or "application-x-executable", command(keys)))
+    out = []
+    for (title, icon), apps in sorted(menus.items(), key=lambda m: (m[0][0] == OTHER[0], m[0][0].lower())):
+        out.append('menu "%s" %s {' % (quote(title), icon))
+        for name, ico, cmd in sorted(apps, key=lambda a: a[0].lower()):
+            out.append('    prog "%s" %s %s' % (quote(name), ico.replace(" ", "-"), cmd))
+        out.append("}")
+    return "\n".join(out) + ("\n" if out else "")
+
+
+if __name__ == "__main__":
+    sys.stdout.write(build())

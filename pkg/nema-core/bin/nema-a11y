@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""nema-a11y: large text, high contrast, large pointer and assistive programs.  [--socket ID]"""
+import os
+import shutil
+import subprocess
+import sys
+
+AR = os.environ.get("LANG", "").startswith("ar")
+# (Arabic, English, ((setting, value when on, value when off), ...))
+SWITCHES = (
+    ("نص كبير", "Large text", (("appearance.font.scale", "1.3", "1.0"),)),
+    ("تباين عال", "High contrast", (("appearance.theme.gtk", "HighContrast", "Adwaita"),
+                                  ("appearance.theme.icons", "HighContrast", "Adwaita"))),
+    ("مؤشر كبير", "Large pointer", (("appearance.cursor.size", "48", "24"),)),
+)
+
+
+def commands(index, on):
+    return [["nemactl", "set", key, yes if on else no] for key, yes, no in SWITCHES[index][2]]
+
+
+def same(current, wanted):
+    """nemactl may print 1.3 as 1.30."""
+    try:
+        return float(current) == float(wanted)
+    except ValueError:
+        return current == wanted
+
+
+def is_on(index):
+    key, yes, _no = SWITCHES[index][2][0]
+    try:
+        out = subprocess.run(["nemactl", "get", key], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return same(out.strip(), yes)
+
+
+def main():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    if "--socket" in sys.argv:
+        win = Gtk.Plug.new(int(sys.argv[sys.argv.index("--socket") + 1]))
+    else:
+        win = Gtk.Window(title="إمكانية الوصول" if AR else "Accessibility")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, border_width=16)
+    win.add(box)
+
+    def toggled(switch, _param, index):
+        for argv in commands(index, switch.get_active()):
+            subprocess.run(argv)
+
+    for i, (ar, en, _settings) in enumerate(SWITCHES):
+        line = Gtk.Box(spacing=12)
+        line.pack_start(Gtk.Label(label=ar if AR else en, xalign=0), True, True, 0)
+        switch = Gtk.Switch(active=is_on(i))
+        switch.connect("notify::active", toggled, i)
+        line.pack_end(switch, False, False, 0)
+        box.pack_start(line, False, False, 0)
+    for ar, en, program in (("قارئ الشاشة", "Screen reader", "orca"), ("لوحة مفاتيح على الشاشة", "On-screen keyboard", "onboard")):
+        b = Gtk.Button(label=ar if AR else en, sensitive=bool(shutil.which(program)))
+        b.connect("clicked", lambda _b, p=program: subprocess.Popen([p], start_new_session=True))
+        box.pack_start(b, False, False, 0)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

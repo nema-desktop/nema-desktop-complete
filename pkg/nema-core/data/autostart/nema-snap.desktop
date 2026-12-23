@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Window snapping
+Exec=nema-snap --daemon
+TryExec=nema-snap
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=window-snap
+X-Nema-Priority=50
+X-Nema-Phase=2
+X-Nema-Restart=true
+Comment=Drag a window to a screen edge or corner to snap it, like Windows

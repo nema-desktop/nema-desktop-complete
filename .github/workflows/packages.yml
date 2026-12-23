@@ -1,0 +1,86 @@
+name: packages
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          source nema/PKGBUILD
+          pacman -Syu --noconfirm --needed "${depends[@]}" "${makedepends[@]}"
+          useradd -m builder
+          bash nema/make-source.sh
+          cp -r nema /tmp/nema && chown -R builder /tmp/nema
+          cd /tmp/nema && su builder -c 'makepkg -f'
+          pacman -U --noconfirm /tmp/nema/nema-*.pkg.tar.zst
+          mkdir -p "$GITHUB_WORKSPACE/dist" && cp /tmp/nema/nema-*.pkg.tar.zst "$GITHUB_WORKSPACE/dist/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-arch
+          path: dist/*
+
+  deb:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:stable', 'ubuntu:24.04']
+    container: ${{ matrix.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential dpkg-dev pkg-config gettext libgtk-3-dev libx11-dev \
+            libxrandr-dev libxss-dev libxinerama-dev libarchive-dev libdbus-1-dev libpulse-dev
+      - name: Build
+        run: bash packaging/build-deb.sh dist
+      - name: Install it (fails on a wrong dependency name)
+        run: apt-get install -y ./dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ strategy.job-index }}-deb
+          path: dist/*.deb
+
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          dnf install -y gcc make pkgconf-pkg-config gettext rpm-build gtk3-devel libX11-devel \
+            libXrandr-devel libXScrnSaver-devel libXinerama-devel libarchive-devel dbus-devel pulseaudio-libs-devel
+      - name: Build
+        run: bash packaging/build-rpm.sh dist
+      - name: Install it (fails on a wrong dependency name)
+        run: dnf install -y ./dist/*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-fedora
+          path: dist/*.rpm
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [arch, deb, fedora]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: dist
+          merge-multiple: true
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes

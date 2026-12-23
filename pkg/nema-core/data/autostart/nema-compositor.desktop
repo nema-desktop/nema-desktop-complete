@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Compositor (picom)
+Exec=nema-picom
+TryExec=picom
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=compositor
+X-Nema-Priority=60
+X-Nema-Phase=1
+X-Nema-Restart=true
+Comment=Window effects

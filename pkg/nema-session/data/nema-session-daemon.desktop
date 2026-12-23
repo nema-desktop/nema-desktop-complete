@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Nema Session daemon
+Name[ar]=خدمة Nema Session
+Comment=Locks the screen before sleep, handles idle lock and session events
+Exec=nema-session daemon
+TryExec=nema-session
+Type=Application
+NoDisplay=true
+NotShowIn=GNOME;KDE;XFCE;MATE;X-Cinnamon;LXQt;LXDE;Budgie;
+X-GNOME-HiddenUnderSystemd=true

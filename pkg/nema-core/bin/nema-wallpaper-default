@@ -1,0 +1,15 @@
+#!/bin/sh
+# nema-wallpaper-default: give a new account the Nema wallpaper, once.
+# Nema Wallpaper restores whatever the user chose later by itself.
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nema"
+flag="$conf/.wallpaper-initialized"
+wall=/usr/share/backgrounds/nema/nema-default.png
+[ -e "$flag" ] && exit 0
+[ -r "$wall" ] || exit 0
+mkdir -p "$conf"
+if command -v nema-wallpaper >/dev/null 2>&1; then
+    nema-wallpaper --apply "$wall" && touch "$flag"
+elif command -v feh >/dev/null 2>&1; then
+    feh --no-fehbg --bg-fill "$wall" && touch "$flag"
+fi
+exit 0

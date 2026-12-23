@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome screen
+Exec=nema-welcome --first-run
+TryExec=nema-welcome
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=welcome
+X-Nema-Priority=10
+X-Nema-Phase=3

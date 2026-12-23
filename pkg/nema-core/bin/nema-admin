@@ -1,0 +1,431 @@
+#!/usr/bin/python3
+"""nema-admin: open programs, folders and files with administrator rights (polkit / pkexec).
+
+Usage: nema-admin [--dry-run] [--no-agent-check] COMMAND [ARGUMENTS]
+
+  files [FOLDER]        the file manager as administrator (default folder: your home)
+  terminal              a terminal as administrator
+  edit FILE...          edit files with your editor (NEMA_EDITOR) as administrator
+  open PATH...          folders open in the file manager, files in the editor
+  app APP.desktop       run an application (a .desktop file, or its id such as my-app.desktop)
+  run PROGRAM [ARGS]    run any graphical program as administrator
+  check                 say whether administrator access can work on this system
+
+Security: only DISPLAY, XAUTHORITY and the language variables reach the privileged program
+(never PATH, LD_PRELOAD and friends); programs are resolved to absolute paths first; the
+password window is the polkit one, so the full command is shown to you before you agree.
+Every run is logged in ~/.cache/nema/admin.log. Switch the whole thing off with NEMA_ADMIN=0
+in ~/.config/nema/nema.conf.
+
+Exit status: 0 done, 2 wrong use or a bad argument, 3 the system cannot do it (no pkexec,
+no authentication agent, no graphical session), otherwise the status of the program.
+Env: NEMA_CONF, NEMA_CACHE, NEMA_SHARE, NEMA_TERMINAL, NEMA_EDITOR,
+     NEMA_ADMIN (0 = off), NEMA_ADMIN_DBUS (0 = no private D-Bus session for the program)
+"""
+import configparser
+import os
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import time
+
+for _d in (os.environ.get("NEMA_SHARE", ""), "/usr/share/nema-desktop",
+           os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")):
+    if _d and os.path.isfile(os.path.join(_d, "lib", "nema_i18n.py")):
+        sys.path.insert(0, os.path.join(_d, "lib"))
+        break
+try:
+    from nema_i18n import tr as T
+except ImportError:  # the tool still works, in English
+    def T(text, *args):
+        return text % args if args else text
+
+AGENT_NAMES = {
+    "polkit-gnome-authentication-agent-1", "polkit-mate-authentication-agent-1", "xfce-polkit",
+    "lxpolkit", "lxqt-policykit-agent", "polkit-kde-authentication-agent-1", "nema-polkit-agent",
+}
+# Only Nema's own programs (and plain xterm) are used by default. A program of another desktop is
+# used only when the user names it: NEMA_TERMINAL, NEMA_EDITOR in nema.conf. The file manager is Nema Files.
+FILE_MANAGERS = ("nema-files",)
+TERMINALS = ("hel-terminal", "xterm")
+EDITORS = ()
+LANG_VARS = ("LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "NEMA_LANG")
+
+
+class AdminError(Exception):
+    def __init__(self, message, code=2):
+        super().__init__(message)
+        self.code = code
+
+
+# ------------------------------------------------------------------ settings ----
+def conf_dir():
+    return os.environ.get("NEMA_CONF") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "nema")
+
+
+def cache_dir():
+    return os.environ.get("NEMA_CACHE") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "nema")
+
+
+def conf_value(name, default=""):
+    """A setting: the environment first, then the last assignment in nema.conf."""
+    if name in os.environ:
+        return os.environ[name]
+    value = default
+    pattern = re.compile(r"""^\s*(?:export\s+)?%s=(?:"([^"]*)"|'([^']*)'|(\S*))""" % re.escape(name))
+    try:
+        with open(os.path.join(conf_dir(), "nema.conf"), encoding="utf-8") as f:
+            for line in f:
+                m = pattern.match(line)
+                if m:
+                    value = next(g for g in m.groups() if g is not None)
+    except OSError:
+        pass
+    return os.path.expandvars(value)
+
+
+# ------------------------------------------------------------------ helpers ----
+def notify(body):
+    sys.stderr.write("nema-admin: %s\n" % body)
+    if shutil.which("notify-send"):
+        try:
+            subprocess.run(["notify-send", "-a", "Nema", T("Administrator access"), body],
+                           timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def log(argv):
+    try:
+        os.makedirs(cache_dir(), exist_ok=True)
+        with open(os.path.join(cache_dir(), "admin.log"), "a", encoding="utf-8") as f:
+            f.write("%s uid=%d %s\n" % (time.strftime("%F %T"), os.getuid(), shlex.join(argv)))
+    except OSError:
+        pass
+
+
+def resolve_program(name):
+    """The absolute path of a program, or an AdminError."""
+    if "/" in name:
+        path = os.path.abspath(os.path.expanduser(name))
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    else:
+        found = shutil.which(name)
+        if found:
+            return os.path.abspath(found)
+    raise AdminError(T("Program not found: %s", name))
+
+
+def first_program(configured, candidates, missing_message):
+    for name in shlex.split(configured or "") + list(candidates):
+        try:
+            return resolve_program(name)
+        except AdminError:
+            continue
+    raise AdminError(T(missing_message))
+
+
+def current_euid():
+    return int(os.environ.get("NEMA_ADMIN_EUID") or os.geteuid())  # the override is for the tests
+
+
+def proc_dir():
+    return os.environ.get("NEMA_ADMIN_PROC") or "/proc"  # the override is for the tests
+
+
+def agent_running(proc=None, uid=None):
+    """True when this user runs a polkit authentication agent (the password window)."""
+    proc = proc or proc_dir()
+    uid = os.getuid() if uid is None else uid
+    try:
+        entries = os.listdir(proc)
+    except OSError:
+        return False
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        base = os.path.join(proc, entry)
+        try:
+            if os.stat(base).st_uid != uid:
+                continue
+            with open(os.path.join(base, "cmdline"), "rb") as f:
+                parts = f.read().split(b"\0")
+        except OSError:
+            continue
+        for part in parts[:2]:  # the program itself, or the script an interpreter runs
+            if os.path.basename(part.decode("utf-8", "replace")) in AGENT_NAMES:
+                return True
+    return False
+
+
+def ensure_agent(proc=None):
+    """Make sure a password window can appear; start the Nema one when none runs."""
+    proc = proc or proc_dir()
+    if agent_running(proc):
+        return
+    starter = shutil.which("nema-polkit-agent")
+    child = None
+    if starter:
+        child = subprocess.Popen([starter], start_new_session=True, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            if agent_running(proc):
+                return
+            if child.poll() is not None:  # it found no agent program and gave up
+                break
+            time.sleep(0.1)
+        if agent_running(proc):  # it may have registered just as the loop ended
+            return
+    raise AdminError(T("No authentication agent is running, so the password window cannot "
+                       "appear. Install polkit-gnome."), 3)
+
+
+def pass_env(environ):
+    """The only variables the privileged program receives, as NAME=value arguments."""
+    out = []
+    if environ.get("DISPLAY"):
+        out.append("DISPLAY=" + environ["DISPLAY"])
+    xauth = environ.get("XAUTHORITY")
+    if not xauth:
+        default = os.path.join(os.path.expanduser("~"), ".Xauthority")
+        xauth = default if os.path.isfile(default) else ""
+    if xauth:
+        out.append("XAUTHORITY=" + os.path.abspath(xauth))
+    for name in LANG_VARS:
+        if environ.get(name):
+            out.append("%s=%s" % (name, environ[name]))
+    out.append("NO_AT_BRIDGE=1")  # no accessibility bus warnings for the root program
+    return out
+
+
+def privileged(argv, gui=True, environ=None, euid=None):
+    """The full command line that runs argv with administrator rights."""
+    environ = os.environ if environ is None else environ
+    euid = current_euid() if euid is None else euid
+    if euid == 0:
+        return list(argv)
+    pkexec = shutil.which("pkexec")
+    if not pkexec:
+        raise AdminError(T("pkexec is not installed. Install polkit."), 3)
+    if gui and not environ.get("DISPLAY"):
+        raise AdminError(T("There is no graphical session (DISPLAY is not set)."), 3)
+    cmd = [pkexec, shutil.which("env") or "/usr/bin/env"] + pass_env(environ)
+    if gui and conf_value("NEMA_ADMIN_DBUS", "1") != "0":
+        dbus = shutil.which("dbus-run-session")
+        if dbus:  # root programs get their own bus, never the user's
+            cmd += [dbus, "--"]
+    return cmd + list(argv)
+
+
+# ------------------------------------------------------------------ what to run ----
+def folder_arg(value):
+    path = os.path.realpath(os.path.expanduser(value))
+    if not os.path.isdir(path):
+        raise AdminError(T("Folder does not exist: %s", value))
+    return path
+
+
+def file_arg(value):
+    path = os.path.realpath(os.path.expanduser(value))
+    if os.path.exists(path):
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            raise AdminError(T("Not a regular file: %s", value))
+    elif not os.path.isdir(os.path.dirname(path)):
+        raise AdminError(T("Folder does not exist: %s", os.path.dirname(path)))
+    return path
+
+
+def plan_files(args):
+    if len(args) > 1:
+        raise AdminError("Usage: nema-admin files [FOLDER]")
+    folders = [folder_arg(args[0])] if args else [os.path.expanduser("~")]
+    return plan_file_manager(folders)
+
+
+def plan_file_manager(folders):
+    manager = first_program("", FILE_MANAGERS, "No file manager found.")
+    return [(True, [manager] + folders)]
+
+
+def plan_terminal(args):
+    if args:
+        raise AdminError("Usage: nema-admin terminal")
+    return [(True, [first_program(conf_value("NEMA_TERMINAL"), TERMINALS, "No terminal found.")])]
+
+
+def plan_edit(args):
+    if not args:
+        raise AdminError("Usage: nema-admin edit FILE...")
+    files = [file_arg(a) for a in args]
+    editor = first_program(conf_value("NEMA_EDITOR"), EDITORS, "No text editor is set. Put NEMA_EDITOR=\"program\" in nema.conf.")
+    return [(True, [editor] + files)]
+
+
+def plan_open(args):
+    if not args:
+        raise AdminError("Usage: nema-admin open PATH...")
+    folders, files = [], []
+    for a in args:
+        path = os.path.realpath(os.path.expanduser(a))
+        (folders if os.path.isdir(path) else files).append(a)
+    plan = []
+    if folders:
+        plan += plan_file_manager([folder_arg(a) for a in folders])
+    if files:
+        plan += plan_edit(files)
+    return plan
+
+
+def find_desktop(target):
+    if "/" in target or (target.endswith(".desktop") and os.path.isfile(target)):
+        path = os.path.abspath(os.path.expanduser(target))
+        if os.path.isfile(path):
+            return path
+        raise AdminError(T("Program not found: %s", target))
+    name = target if target.endswith(".desktop") else target + ".desktop"
+    dirs = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")]
+    dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    for d in dirs:
+        path = os.path.join(d, "applications", name)
+        if os.path.isfile(path):
+            return path
+    raise AdminError(T("Program not found: %s", target))
+
+
+def desktop_argv(line):
+    """The command of a desktop file's Exec line, without the %f %U ... placeholders."""
+    line = line.replace("%%", "\0")
+    line = re.sub(r"%[fFuUdDnNickvm]", "", line).replace("\0", "%")
+    try:
+        argv = shlex.split(line)
+    except ValueError as exc:
+        raise AdminError("Exec: %s" % exc)
+    if not argv:
+        raise AdminError("Exec: empty")
+    return argv
+
+
+def plan_app(args):
+    if len(args) != 1:
+        raise AdminError("Usage: nema-admin app APP.desktop")
+    path = find_desktop(args[0])
+    cp = configparser.RawConfigParser(strict=False, interpolation=None, delimiters=("=",))
+    cp.optionxform = str
+    try:
+        cp.read(path, encoding="utf-8")
+        entry = cp["Desktop Entry"]
+    except (configparser.Error, KeyError, OSError, UnicodeDecodeError):
+        raise AdminError(T("Not a valid application file: %s", args[0]))
+    if entry.get("Terminal", "false").strip().lower() == "true":
+        raise AdminError(T("This application needs a terminal. Use: nema-admin terminal"))
+    if entry.get("TryExec"):
+        resolve_program(entry["TryExec"].strip())
+    argv = desktop_argv(entry.get("Exec", ""))
+    argv[0] = resolve_program(argv[0])
+    return [(True, argv)]
+
+
+def plan_run(args):
+    if not args:
+        raise AdminError("Usage: nema-admin run PROGRAM [ARGUMENTS]")
+    return [(True, [resolve_program(args[0])] + args[1:])]
+
+
+PLANS = {"files": plan_files, "terminal": plan_terminal, "edit": plan_edit,
+         "open": plan_open, "app": plan_app, "run": plan_run}
+
+
+# ------------------------------------------------------------------ doing it ----
+def execute(plan, dry_run=False, agent_check=True):
+    steps = [(inner, privileged(inner, gui)) for gui, inner in plan]  # fail before the first prompt
+    if dry_run:
+        for _inner, full in steps:
+            print(shlex.join(full))
+        return 0
+    if current_euid() != 0 and agent_check:
+        ensure_agent()
+    status = 0
+    for inner, full in steps:
+        log(inner)
+        rc = subprocess.run(full).returncode
+        if rc == 127:  # pkexec: could not authenticate or could not start the program
+            notify(T("Could not get administrator rights."))
+        status = status or rc
+    return status
+
+
+def check():
+    problems = 0
+
+    def line(tag, text):
+        print("  [%-8s] %s" % (tag, text))
+    pkexec = shutil.which("pkexec")
+    if pkexec:
+        line("ok", "pkexec: " + pkexec)
+    else:
+        line("MISSING", "pkexec (install polkit)")
+        problems += 1
+    if agent_running():
+        line("ok", "authentication agent is running (password window)")
+    elif shutil.which("nema-polkit-agent"):
+        line("info", "no authentication agent yet; nema-admin starts one when needed")
+    else:
+        line("MISSING", "no authentication agent (install polkit-gnome)")
+        problems += 1
+    if os.environ.get("DISPLAY"):
+        line("ok", "graphical session: " + os.environ["DISPLAY"])
+    else:
+        line("info", "no graphical session in this shell (DISPLAY is not set)")
+    for label, configured, names in (("file manager", "", FILE_MANAGERS),
+                                     ("terminal", conf_value("NEMA_TERMINAL"), TERMINALS),
+                                     ("text editor", conf_value("NEMA_EDITOR"), EDITORS)):
+        try:
+            line("ok", "%s: %s" % (label, first_program(configured, names, "")))
+        except AdminError:
+            line("info", "no %s found" % label)
+    if conf_value("NEMA_ADMIN", "1") == "0":
+        line("info", "switched off by NEMA_ADMIN=0")
+    return 3 if problems else 0
+
+
+def main(argv):
+    dry_run, agent_check = False, True
+    while argv and argv[0].startswith("-"):
+        opt = argv.pop(0)
+        if opt == "--dry-run":
+            dry_run = True
+        elif opt == "--no-agent-check":
+            agent_check = False
+        elif opt in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
+        else:
+            sys.stderr.write("nema-admin: unknown option %s\n" % opt)
+            return 2
+    if not argv:
+        print(__doc__.strip().split("\n\n")[0])
+        return 2
+    command, args = argv[0], argv[1:]
+    if command == "check":
+        return check()
+    if command not in PLANS:
+        sys.stderr.write("nema-admin: unknown command %s (see nema-admin --help)\n" % command)
+        return 2
+    try:
+        if conf_value("NEMA_ADMIN", "1") == "0":
+            raise AdminError(T("Administrator access is switched off (NEMA_ADMIN=0)."), 3)
+        return execute(PLANS[command](args), dry_run, agent_check)
+    except AdminError as exc:
+        notify(str(exc))
+        return exc.code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,58 @@
+#!/bin/sh
+# nema-brightness: change the screen brightness from the keyboard and show the indicator.
+# Usage: nema-brightness {up|down|set PERCENT|get}
+# Backends: brightnessctl, else /sys/class/backlight (needs write access: video group or udev rule).
+# Env: NEMA_BACKLIGHT_DIR points at one backlight directory (tests).
+
+set -u
+step=5
+action="${1:-}"
+case "$action" in up|down|get|set) ;; *) echo "Usage: nema-brightness {up|down|set PERCENT|get}" >&2; exit 2 ;; esac
+
+dir="${NEMA_BACKLIGHT_DIR:-}"
+if [ -z "$dir" ]; then
+    for d in /sys/class/backlight/*; do [ -r "$d/brightness" ] && { dir="$d"; break; }; done
+fi
+
+get_pct() {
+    if [ -n "$dir" ] && [ -r "$dir/max_brightness" ]; then
+        cur="$(cat "$dir/brightness")"; max="$(cat "$dir/max_brightness")"
+        [ "$max" -gt 0 ] && echo $(( (cur * 100 + max / 2) / max )) && return 0
+    fi
+    return 1
+}
+set_pct() { # set_pct <0-100>; never below 1% so the screen cannot go black
+    p="$1"; [ "$p" -lt 1 ] && p=1; [ "$p" -gt 100 ] && p=100
+    if command -v brightnessctl >/dev/null 2>&1 && [ -z "${NEMA_BACKLIGHT_DIR:-}" ]; then
+        brightnessctl -q set "${p}%" && return 0
+    fi
+    if [ -n "$dir" ] && [ -w "$dir/brightness" ]; then
+        max="$(cat "$dir/max_brightness")"
+        echo $(( (p * max + 50) / 100 )) >"$dir/brightness" && return 0
+    fi
+    return 1
+}
+
+cur="$(get_pct)" || cur=""
+if [ -z "$cur" ] && command -v brightnessctl >/dev/null 2>&1; then
+    cur="$(brightnessctl -m 2>/dev/null | awk -F, '{gsub("%","",$4); print $4; exit}')"
+fi
+if [ -z "$cur" ]; then echo "nema-brightness: no backlight found" >&2; exit 1; fi
+
+case "$action" in
+    get) echo "$cur"; exit 0 ;;
+    up)  new=$((cur + step)) ;;
+    down) new=$((cur - step)) ;;
+    set) new="${2:-}"; case "$new" in ''|*[!0-9]*) echo "Usage: nema-brightness set PERCENT" >&2; exit 2 ;; esac ;;
+esac
+if ! set_pct "$new"; then
+    echo "nema-brightness: cannot change the brightness (add yourself to the video group)" >&2; exit 1
+fi
+now="$(get_pct)" || now="$new"
+[ "$now" -lt 1 ] && now=1
+if command -v nema-osd >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+    nema-osd brightness "$now" && exit 0
+fi
+command -v notify-send >/dev/null 2>&1 && notify-send -a Nema -u low -t 1200 \
+    -h string:x-dunst-stack-tag:nema-brightness -h int:value:"$now" "$(nema-t Brightness 2>/dev/null || echo Brightness)" "$now%"
+exit 0

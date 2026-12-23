@@ -1,0 +1,26 @@
+# Nema Desktop main menu (~/.config/nema/wm/menu).
+# Entries whose program is not installed are hidden automatically.
+# This is the classic menu (Ctrl+Alt+Esc); Nema Start is the main menu.
+# A "Logout..." submenu (lock, log out, restart, shut down) is added at the end.
+
+prog "Nema Start" nema nema-start
+separator
+prog "Terminal" utilities-terminal nema-open terminal
+prog "Files" system-file-manager nema-open files
+prog "Change Wallpaper..." preferences-desktop-wallpaper nema-open wallpaper
+separator
+menuprog "Applications" applications-other nema-appmenu
+separator
+menu "Helwan Tools" applications-system {
+    prog "HPI" applications-system hpi
+    prog "Helwan Compress" package-x-generic hel-compress
+}
+menu "Nema" preferences-desktop {
+    prog "Take Screenshot" camera-photo nema-screenshot full
+    prog "System Check" system-run nema-doctor --gui
+    separator
+    prog "Open Settings Folder" folder nema-open files ~/.config/nema
+    prog "Restart Nema Shell" view-refresh icewm --restart
+    prog "Restore Default Settings" edit-undo nema-reset --yes
+}
+separator

@@ -1,0 +1,60 @@
+#!/bin/sh
+# nema-theme: switch Nema Desktop between the dark and the light look.
+# Usage: nema-theme {light|dark|toggle|status} [--no-restart]
+# Changes: the IceWM theme (Nema / NemaLight), GTK apps (gtk-application-prefer-dark-theme in
+# gtk-3.0 and gtk-4.0 settings.ini), the Nema panel (theme in panel.conf, if the file exists),
+# and ~/.config/nema/theme-mode (read by the Nema dialogs). IceWM is restarted (windows stay).
+# Env (tests): NEMA_CONF, GTK_CONFIG_HOME (default ~/.config), NEMA_THEME_NO_RESTART=1
+
+set -u
+conf="${NEMA_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/nema}"
+cfg="${GTK_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+t() { nema-t "$@" 2>/dev/null || echo "$1"; }
+
+current() { m="$(cat "$conf/theme-mode" 2>/dev/null)"; [ "$m" = light ] && echo light || echo dark; }
+
+set_ini_key() { # set_ini_key <file> <key> <value>   (keeps the rest of the file)
+    f="$1"; k="$2"; v="$3"
+    mkdir -p "$(dirname "$f")"
+    [ -f "$f" ] || printf '[Settings]\n' >"$f"
+    grep -q '^\[Settings\]' "$f" || { printf '[Settings]\n' | cat - "$f" >"$f.new" && mv "$f.new" "$f"; }
+    if grep -q "^$k *=" "$f"; then
+        sed -i "s|^$k *=.*|$k=$v|" "$f"
+    else
+        sed -i "/^\[Settings\]/a $k=$v" "$f"
+    fi
+}
+
+apply() { # apply <light|dark>
+    mode="$1"
+    mkdir -p "$conf/icewm"
+    printf '%s\n' "$mode" >"$conf/theme-mode"
+    if [ "$mode" = light ]; then th="NemaLight/default.theme"; dark=0; ptheme=light
+    else th="Nema/default.theme"; dark=1; ptheme=nema; fi
+    printf 'Theme="%s"\n' "$th" >"$conf/icewm/theme"
+    for v in gtk-3.0 gtk-4.0; do
+        set_ini_key "$cfg/$v/settings.ini" gtk-application-prefer-dark-theme "$dark"
+    done
+    if [ -f "$conf/panel.conf" ]; then
+        if grep -q '^ *theme *=' "$conf/panel.conf"; then
+            sed -i "s|^ *theme *=.*|theme = $ptheme|" "$conf/panel.conf"
+        else
+            printf 'theme = %s\n' "$ptheme" >>"$conf/panel.conf"
+        fi
+        command -v nema-panel >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ] && nema-panel ctl reload >/dev/null 2>&1
+    fi
+    if [ "${NEMA_THEME_NO_RESTART:-0}" != 1 ] && [ "${2:-}" != --no-restart ] && [ -n "${DISPLAY:-}" ] \
+       && pgrep -u "$(id -u)" -x icewm >/dev/null 2>&1; then
+        timeout 10 icewm --restart >/dev/null 2>&1 || true
+    fi
+    command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ] && \
+        notify-send -a Nema -u low -t 1500 "$(t "Theme: $mode")" 2>/dev/null
+    return 0
+}
+
+case "${1:-}" in
+    light|dark) apply "$1" "${2:-}" ;;
+    toggle)     if [ "$(current)" = light ]; then apply dark "${2:-}"; else apply light "${2:-}"; fi ;;
+    status)     current ;;
+    *)          echo "Usage: nema-theme {light|dark|toggle|status} [--no-restart]" >&2; exit 2 ;;
+esac

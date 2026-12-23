@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Super key opens the menu
+Exec=xcape -f -e "Super_L=Control_L|Escape"
+TryExec=xcape
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=super-key
+X-Nema-Priority=10
+X-Nema-Phase=3
+X-Nema-Restart=true

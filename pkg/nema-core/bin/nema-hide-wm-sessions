@@ -1,0 +1,98 @@
+#!/bin/sh
+# nema-hide-wm-sessions: keep the login screen (LightDM, SDDM, GDM) from offering a plain IceWM
+# session next to Nema Desktop.
+#
+# The icewm package ships its own session file (icewm-session.desktop). Nema is IceWM under the
+# hood, but the user should see only "Nema Desktop". This marks the IceWM session files as hidden
+# (Hidden=true and NoDisplay=true, which every display manager honours); it never deletes a file.
+# A pacman hook runs it after icewm or nema-desktop is installed or upgraded, because an upgrade of
+# icewm writes the file again.
+#
+# Usage: nema-hide-wm-sessions [--hide | --restore | --status]
+#   --hide      (default) hide the IceWM sessions
+#   --restore   undo it exactly (used when nema-desktop is removed)
+#   --status    list the IceWM sessions and whether they are visible; exit status = number visible
+#
+# NEMA_XSESSIONS_DIR overrides /usr/share/xsessions (used by the tests).
+
+set -u
+DIR="${NEMA_XSESSIONS_DIR:-/usr/share/xsessions}"
+MARK="# nema-desktop: hidden so that the login screen offers only Nema Desktop"
+SAVED="#nema-saved:"
+
+mode=hide
+case "${1:-}" in
+    ""|--hide) mode=hide ;;
+    --restore) mode=restore ;;
+    --status)  mode=status ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "usage: nema-hide-wm-sessions [--hide|--restore|--status]" >&2; exit 2 ;;
+esac
+
+# is_icewm_session <file>: the first word of Exec= is icewm or icewm-session
+is_icewm_session() {
+    exec_line="$(sed -n 's/^Exec=//p' "$1" | head -n 1)"
+    first="${exec_line%% *}"
+    case "${first##*/}" in
+        icewm|icewm-session) return 0 ;;
+    esac
+    return 1
+}
+
+is_hidden() { grep -q "^$MARK" "$1" || grep -qi '^\(NoDisplay\|Hidden\)=true' "$1"; }
+
+# rewrite <file> <awk program...>: replace the file's content in place (keeps owner and mode)
+rewrite() {
+    f="$1"; shift
+    tmp="$(mktemp "${TMPDIR:-/tmp}/nema-session.XXXXXX")" || return 1
+    if awk "$@" "$f" >"$tmp" && [ -s "$tmp" ]; then
+        cat "$tmp" >"$f"; rc=0
+    else
+        rc=1
+    fi
+    rm -f "$tmp"
+    return $rc
+}
+
+hide_file() {
+    rewrite "$1" -v mark="$MARK" -v saved="$SAVED" '
+        /^\[/ { ingroup = ($0 == "[Desktop Entry]") }
+        ingroup && /^(Hidden|NoDisplay)[ \t]*=/ { print saved $0; next }
+        { print }
+        ingroup && !done { print mark; print "NoDisplay=true"; print "Hidden=true"; done = 1 }'
+}
+
+restore_file() {
+    rewrite "$1" -v mark="$MARK" -v saved="$SAVED" '
+        skip > 0 { skip--; next }
+        $0 == mark { skip = 2; next }
+        index($0, saved) == 1 { print substr($0, length(saved) + 1); next }
+        { print }'
+}
+
+[ -d "$DIR" ] || { [ "$mode" = status ] && echo "no $DIR"; exit 0; }
+
+visible=0
+for f in "$DIR"/*.desktop; do
+    [ -f "$f" ] || continue
+    [ "${f##*/}" = "nema-desktop.desktop" ] && continue
+    is_icewm_session "$f" || continue
+    case "$mode" in
+        hide)
+            if is_hidden "$f"; then
+                echo "already hidden: $f"
+            elif hide_file "$f"; then
+                echo "hidden:         $f"
+            else
+                echo "nema-hide-wm-sessions: could not change $f" >&2
+            fi ;;
+        restore)
+            if grep -q "^$MARK" "$f"; then
+                restore_file "$f" && echo "restored:       $f"
+            fi ;;
+        status)
+            if is_hidden "$f"; then echo "hidden   $f"; else echo "VISIBLE  $f"; visible=$((visible + 1)); fi ;;
+    esac
+done
+[ "$mode" = status ] && exit "$visible"
+exit 0

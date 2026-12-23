@@ -1,0 +1,51 @@
+# Nema Desktop keyboard shortcuts (~/.config/nema/wm/keys).
+# Window and workspace shortcuts (Alt+Tab, Ctrl+Alt+Left/Right, ...) are built in.
+
+# Nema Start (application menu)
+key "Alt+F1"           nema-start
+key "Ctrl+Esc"         nema-start
+
+# Keyboard layout
+key "Super+space"      nema-kbd next
+key "Super+Shift+space" nema-kbd prev
+
+# Window layouts (like Windows, plus quarters and thirds)
+key "Super+Left"            nema-snap left
+key "Super+Right"           nema-snap right
+key "Super+Up"              nema-snap maximize
+key "Super+Down"            nema-snap restore
+key "Super+Shift+Up"        nema-snap top
+key "Super+Shift+Down"      nema-snap bottom
+key "Super+Ctrl+Left"       nema-snap topleft
+key "Super+Ctrl+Right"      nema-snap topright
+key "Super+Ctrl+Shift+Left"  nema-snap bottomleft
+key "Super+Ctrl+Shift+Right" nema-snap bottomright
+key "Super+c"               nema-snap center
+key "Super+Alt+Left"        nema-snap third-left
+key "Super+Alt+Up"          nema-snap third-center
+key "Super+Alt+Right"       nema-snap third-right
+key "Super+Shift+Left"      nema-snap monitor-prev
+key "Super+Shift+Right"     nema-snap monitor-next
+
+# Applications
+key "Ctrl+Alt+t"       nema-open terminal
+key "Super+e"          nema-open files
+
+# Session
+key "Ctrl+Alt+l"       nema-power lock
+key "Super+l"          nema-power lock
+key "Ctrl+Alt+Delete"  nema-power menu
+key "Ctrl+Alt+r"       icewm --restart
+
+# Clipboard history
+key "Super+v"          nema-clipboard show
+
+# Screenshots
+key "Print"            nema-screenshot full
+key "Shift+Print"      nema-screenshot area
+key "Alt+Print"        nema-screenshot window
+
+# Volume
+key "XF86AudioRaiseVolume" nema-volume up
+key "XF86AudioLowerVolume" nema-volume down
+key "XF86AudioMute"        nema-volume mute

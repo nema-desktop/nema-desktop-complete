@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""nema-automount: mount removable drives when they are plugged in (through GVfs)."""
+import shutil
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib
+
+
+def wanted(volume):
+    """Only removable media that the system says may be mounted by itself."""
+    drive = volume.get_drive()
+    return (volume.get_mount() is None and volume.can_mount() and volume.should_automount()
+            and drive is not None and (drive.is_removable() or drive.is_media_removable()))
+
+
+def notify(title, body):
+    if shutil.which("notify-send"):
+        subprocess.Popen(["notify-send", "-i", "drive-removable-media", title, body])
+
+
+def operation():
+    """Asks for the password of an encrypted drive."""
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk
+        return Gtk.MountOperation()
+    except (ImportError, ValueError):
+        return None
+
+
+def mounted(volume, result, _data=None):
+    try:
+        volume.mount_finish(result)
+    except GLib.Error as error:
+        notify(volume.get_name(), error.message)
+        return
+    notify(volume.get_name(), "تم توصيل القرص" if (GLib.getenv("LANG") or "").startswith("ar") else "Drive mounted")
+
+
+def on_added(_monitor, volume):
+    if wanted(volume):
+        volume.mount(Gio.MountMountFlags.NONE, operation(), None, mounted, None)
+
+
+def main():
+    monitor = Gio.VolumeMonitor.get()
+    monitor.connect("volume-added", on_added)
+    for volume in monitor.get_volumes():
+        on_added(monitor, volume)
+    GLib.MainLoop().run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

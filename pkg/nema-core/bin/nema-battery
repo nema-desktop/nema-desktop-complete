@@ -1,0 +1,59 @@
+#!/bin/sh
+# nema-battery: notify when the battery is low or critical, and when it is full.
+# Reads /sys/class/power_supply (no daemon needed). Thresholds: ~/.config/nema/battery.conf
+#   low=20   critical=8      (percent, defaults shown)
+# Env (tests): NEMA_POWER_SUPPLY (dir with BAT0/...), NEMA_BATTERY_INTERVAL, NEMA_BATTERY_ONCE=1,
+#              NEMA_BATTERY_NOTIFY (command that receives: urgency title body)
+set -u
+ps="${NEMA_POWER_SUPPLY:-/sys/class/power_supply}"
+conf="${NEMA_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/nema}/battery.conf"
+interval="${NEMA_BATTERY_INTERVAL:-60}"
+t() { nema-t "$@" 2>/dev/null || { f="$1"; shift; [ $# -gt 0 ] && printf "$f" "$@" || printf '%s' "$f"; }; }
+
+notify() { # notify <urgency> <title> <body>
+    if [ -n "${NEMA_BATTERY_NOTIFY:-}" ]; then "$NEMA_BATTERY_NOTIFY" "$@"
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send -a Nema -u "$1" -h string:x-dunst-stack-tag:nema-battery -i battery-caution "$2" "$3"
+    fi
+}
+num() { case "$1" in ''|*[!0-9]*) echo "$2" ;; *) echo "$1" ;; esac; }
+read_conf() { low=20; critical=8
+    [ -r "$conf" ] || return 0
+    v="$(sed -n 's/^low *= *\([0-9]*\).*/\1/p' "$conf" | head -n 1)";      low="$(num "$v" 20)"
+    v="$(sed -n 's/^critical *= *\([0-9]*\).*/\1/p' "$conf" | head -n 1)"; critical="$(num "$v" 8)"; }
+
+# Find the (first) real battery
+find_bat() {
+    for b in "$ps"/BAT* "$ps"/battery; do
+        [ -r "$b/capacity" ] && { echo "$b"; return 0; }
+    done
+    return 1
+}
+
+state=ok   # ok | low | critical | full
+while :; do
+    read_conf
+    if bat="$(find_bat)"; then
+        cap="$(cat "$bat/capacity" 2>/dev/null)"; st="$(cat "$bat/status" 2>/dev/null)"
+        cap="$(num "$cap" "")"
+        if [ -n "$cap" ]; then
+            if [ "$st" = Discharging ]; then
+                if [ "$cap" -le "$critical" ] && [ "$state" != critical ]; then
+                    state=critical
+                    notify critical "$(t "Battery critical")" "$(t "%s%% left. Plug in the charger now." "$cap")"
+                elif [ "$cap" -le "$low" ] && [ "$cap" -gt "$critical" ] && [ "$state" = ok ]; then
+                    state=low
+                    notify normal "$(t "Battery low")" "$(t "%s%% left. Plug in the charger." "$cap")"
+                fi
+            else
+                # charging or full: re-arm
+                if [ "$st" = Full ] || [ "$cap" -ge 100 ]; then
+                    [ "$state" != full ] && notify low "$(t "Battery fully charged")" "100%"
+                    state=full
+                elif [ "$cap" -gt "$low" ]; then state=ok; fi
+            fi
+        fi
+    fi
+    [ "${NEMA_BATTERY_ONCE:-0}" = 1 ] && exit 0
+    sleep "$interval"
+done

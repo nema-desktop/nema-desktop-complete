@@ -1,0 +1,5 @@
+#!/bin/sh
+# nema-picom: the compositor with the Nema settings (~/.config/nema/picom.conf).
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nema/picom.conf"
+[ -r "$conf" ] && exec picom --config "$conf"
+exec picom

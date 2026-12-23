@@ -1,0 +1,76 @@
+# Maintainer: Saeed Badreldin <helwanlinux@gmail.com>
+#
+# Nema Desktop: ONE package that builds and installs the whole desktop on any Arch-based distribution.
+# It needs nothing but the official Arch repositories: Helwan applications are optional.
+#
+#   ./make-source.sh        # creates nema-<version>.tar.gz from ../pkg
+#   makepkg -si
+#
+pkgname=nema
+pkgver=2.0.0
+pkgrel=11
+options=('!debug')
+pkgdesc="Nema Desktop Environment: IceWM-based desktop with its own panel, start menu, files, settings and session tools"
+arch=('x86_64')
+url="https://github.com/nema-desktop"
+license=('GPL-3.0-or-later')
+install=nema.install
+
+depends=(
+    # window manager, compositor, notifications, authentication
+    'icewm' 'picom' 'dunst' 'polkit' 'polkit-gnome' 'gnome-keyring' 'dbus' 'xcape' 'pacman-contrib'
+    # toolkits and libraries
+    'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'librsvg' 'libarchive' 'libx11' 'libxrandr' 'libxss'
+    'gvfs' 'udisks2' 'shared-mime-info' 'webp-pixbuf-loader'
+    # python tools
+    'python' 'python-gobject' 'python-cairo'
+    # X tools used by the Nema scripts
+    'xorg-setxkbmap' 'xkeyboard-config' 'xorg-xprop' 'xorg-xrandr' 'xorg-xrdb' 'xorg-xset' 'xorg-xsetroot' 'xdotool'
+    # sound, network, lock, screenshots, notifications
+    'libpulse' 'pipewire' 'pipewire-pulse' 'wireplumber' 'volumeicon'
+    'network-manager-applet' 'nm-connection-editor' 'bluez' 'blueman' 'i3lock' 'scrot' 'libnotify'
+    # portals (file dialogs of Flatpak apps), user folders, fonts
+    'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'xdg-user-dirs' 'ttf-dejavu'
+    # a terminal that always exists (hel-terminal is used first when installed)
+    'xterm'
+    # default applications
+    'geany' 'imv' 'zathura' 'zathura-pdf-mupdf' 'mpv' 'cups' 'system-config-printer' 'power-profiles-daemon'
+)
+makedepends=('gcc' 'make' 'pkgconf' 'gettext')
+optdepends=(
+    'hel-terminal: Helwan Terminal, used first when installed'
+    'hel-compress: Helwan Compress, in the file manager and the menus'
+    'hpi: Helwan package installer, in the menus'
+    'feh: wallpaper on first login without Nema Wallpaper'
+    'brightnessctl: brightness keys'
+    'alsa-utils: volume keys without PulseAudio or PipeWire'
+    'libxinerama: multi-monitor support'
+    'gvfs-mtp: Android phones in the file manager'
+    'gvfs-smb: Windows shares in the file manager'
+    'elogind: session and power backend on systems without systemd'
+)
+# The desktop used to be several packages; this one replaces them all.
+_parts=(nema-desktop nema-panel nema-start nema-files nema-wallpaper nema-settings nema-session)
+provides=("${_parts[@]/%/=$pkgver}")
+conflicts=("${_parts[@]}" 'nema-panel-git')
+replaces=("${_parts[@]}" 'nema-panel-git')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('3ad98d6f5d29a580cd148e6e92c9a081fd7cf5835747a6ef1e258d0b9b042957')
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver/pkg"
+    for d in nema-panel nema-session nema-settings nema-files nema-wallpaper; do
+        make -C "$d" PREFIX=/usr SYSCONFDIR=/etc
+    done
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver/pkg"
+    for d in nema-core nema-start nema-panel nema-session nema-settings nema-files nema-wallpaper; do
+        # nema-session would add a second "Nema Session" entry to the login screen; Nema Desktop has its own
+        extra=
+        [ "$d" = nema-session ] && extra=INSTALL_XSESSION=0
+        make -C "$d" PREFIX=/usr SYSCONFDIR=/etc $extra DESTDIR="$pkgdir" install
+    done
+    install -Dm644 "$srcdir/$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

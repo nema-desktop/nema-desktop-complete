@@ -1,0 +1,104 @@
+# Nema: the default IceWM theme of Nema Desktop.
+# Flat, dark blue with a teal accent. The Start button is taskbar/start.xpm
+# (the Nema wordmark, used when IceWM's own Start button is enabled); regenerate it
+# with tools/gen-assets.sh. The title bar
+# button images (close, maximize, ...) come from tools/gen-titlebar-glyphs.py.
+ThemeAuthor="Helwan Linux"
+ThemeDescription="Nema Desktop: light variant"
+
+Look="flat"
+ShowMenuButtonIcon=0
+
+# Geometry
+BorderSizeX=5
+BorderSizeY=5
+CornerSizeX=24
+CornerSizeY=24
+TitleBarHeight=28
+TitleBarJustify=0
+TitleBarHorzOffset=4
+TitleButtonsLeft="s"
+TitleButtonsRight="xmi"
+TitleButtonsSupported="smxi"
+
+# Fonts ("sans-serif" lets fontconfig fall back to Arabic-capable fonts)
+TitleFontNameXft="sans-serif:size=10:bold"
+MenuFontNameXft="sans-serif:size=10"
+ToolTipFontNameXft="sans-serif:size=10"
+LabelFontNameXft="sans-serif:size=10"
+NormalButtonFontNameXft="sans-serif:size=10"
+ActiveButtonFontNameXft="sans-serif:size=10:bold"
+NormalTaskBarFontNameXft="sans-serif:size=10"
+ActiveTaskBarFontNameXft="sans-serif:size=10:bold"
+NormalWorkspaceFontNameXft="sans-serif:size=10"
+ActiveWorkspaceFontNameXft="sans-serif:size=10:bold"
+ClockFontNameXft="sans-serif:size=10:bold"
+InputFontNameXft="sans-serif:size=10"
+ListBoxFontNameXft="sans-serif:size=10"
+ToolButtonFontNameXft="sans-serif:size=11:bold"
+QuickSwitchFontNameXft="sans-serif:size=11:bold"
+
+# Palette:  navy #233448  panel #2f465f  highlight #3d6584  teal #58C2B2
+#           text #F4F7FA  muted #9FB0BF  ink #0F1B27
+
+# Windows
+ColorActiveBorder="#D5E2EE"
+ColorNormalBorder="#EEF2F6"
+ColorActiveTitleBar="#D5E2EE"
+ColorActiveTitleBarText="#1B2A3A"
+ColorNormalTitleBar="#EEF2F6"
+ColorNormalTitleBarText="#6B7F92"
+
+# Buttons (title bar buttons, toolbar, dialogs) and the Alt+Tab switcher
+ColorNormalTitleButton="#D5E2EE"
+ColorNormalTitleButtonText="#1B2A3A"
+ColorNormalButton="#DCE6F0"
+ColorNormalButtonText="#1B2A3A"
+ColorActiveButton="#BFD3E6"
+ColorActiveButtonText="#1B2A3A"
+ColorToolButton="#DCE6F0"
+ColorToolButtonText="#1B2A3A"
+ColorQuickSwitch="#F4F7FA"
+ColorQuickSwitchText="#1B2A3A"
+ColorQuickSwitchActive="#1F8F80"
+
+# Taskbar
+ColorDefaultTaskBar="#E6EDF4"
+ColorNormalTaskBarApp="#DCE6F0"
+ColorNormalTaskBarAppText="#1B2A3A"
+ColorActiveTaskBarApp="#BFD3E6"
+ColorActiveTaskBarAppText="#0F1B27"
+ColorMinimizedTaskBarApp="#EEF2F6"
+ColorMinimizedTaskBarAppText="#6B7F92"
+ColorNormalWorkspaceButton="#DCE6F0"
+ColorNormalWorkspaceButtonText="#3A4E62"
+ColorActiveWorkspaceButton="#1F8F80"
+ColorActiveWorkspaceButtonText="#FFFFFF"
+ColorClock="#E6EDF4"
+ColorClockText="#1B2A3A"
+
+# Menus and tooltips
+ColorNormalMenu="#F4F7FA"
+ColorNormalMenuItemText="#1B2A3A"
+ColorActiveMenuItem="#1F8F80"
+ColorActiveMenuItemText="#FFFFFF"
+ColorDisabledMenuItemText="#8A9BAB"
+ColorToolTip="#1B2A3A"
+ColorToolTipText="#F4F7FA"
+
+# Dialogs, inputs, lists, scrollbars
+ColorDialog="#E6EDF4"
+ColorInput="#FFFFFF"
+ColorInputText="#0F1B27"
+ColorInputSelection="#1F8F80"
+ColorInputSelectionText="#FFFFFF"
+ColorListBox="#F4F7FA"
+ColorListBoxText="#0F1B27"
+ColorListBoxSelection="#1F8F80"
+ColorListBoxSelectionText="#FFFFFF"
+ColorScrollBar="#EEF2F6"
+ColorScrollBarSlider="#A9BCCD"
+ColorScrollBarButton="#DCE6F0"
+ColorScrollBarButtonArrow="#1B2A3A"
+ColorScrollBarArrow="#1B2A3A"
+ColorScrollBarInactiveArrow="#8A9BAB"

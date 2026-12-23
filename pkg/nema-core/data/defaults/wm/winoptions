@@ -1,0 +1,4 @@
+# Nema Desktop window options (~/.config/nema/wm/winoptions).
+# Format: <window class>.<option>: <value>
+# Example: make Helwan Terminal always start on workspace 1:
+#   hel-terminal.workspace: 0

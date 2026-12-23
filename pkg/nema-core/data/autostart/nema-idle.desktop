@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Idle lock (nema-idle)
+Exec=nema-idle
+TryExec=nema-idle
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=idle-lock
+X-Nema-Priority=10
+X-Nema-Phase=3
+X-Nema-Restart=true
+Comment=Locks the screen after the idle time set in ~/.config/nema/idle.conf

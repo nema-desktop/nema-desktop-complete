@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""nema-kbd: show or switch the keyboard layout (XKB group) without any other tool.
+
+Usage: nema-kbd [status | next | prev | set N]      (N starts at 0)
+"""
+import ctypes
+import ctypes.util
+import os
+import re
+import subprocess
+import sys
+
+CORE_KBD = 0x0100
+
+
+def open_display():
+    lib = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+    lib.XOpenDisplay.restype = ctypes.c_void_p
+    lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    lib.XkbGetState.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p]
+    lib.XkbLockGroup.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint]
+    lib.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    dpy = lib.XOpenDisplay(None)
+    if not dpy:
+        sys.stderr.write("nema-kbd: cannot open the display\n")
+        sys.exit(1)
+    return lib, dpy
+
+
+def group_names():
+    """Names of the layout groups, e.g. ['English (US)', 'Arabic']."""
+    try:
+        out = subprocess.run(["xkbcomp", "-xkb", os.environ.get("DISPLAY", ":0"), "-"],
+                             capture_output=True, text=True, timeout=5).stdout
+        names = re.findall(r'name\[[Gg]roup\d\]\s*=\s*"([^"]*)"', out)
+        if names:
+            return names
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        out = subprocess.run(["setxkbmap", "-query"], capture_output=True, text=True, timeout=5).stdout
+        layouts = re.search(r"layout:\s*(\S+)", out)
+        if layouts:
+            return layouts.group(1).split(",")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return []
+
+
+def main(argv):
+    action = argv[0] if argv else "status"
+    if action not in ("status", "next", "prev", "set") or (action == "set" and len(argv) != 2):
+        sys.stderr.write(__doc__)
+        return 2
+    lib, dpy = open_display()
+    state = ctypes.create_string_buffer(32)           # XkbStateRec: "group" is the first byte
+    lib.XkbGetState(dpy, CORE_KBD, state)
+    current = state.raw[0]
+    names = group_names()
+    count = max(len(names), 1)
+    if action == "status":
+        label = names[current] if current < len(names) else str(current)
+        print("%d %s (%d layouts)" % (current, label, count))
+        return 0
+    if count < 2:
+        sys.stderr.write("nema-kbd: only one keyboard layout is configured\n")
+        return 1
+    if action == "next":
+        target = (current + 1) % count
+    elif action == "prev":
+        target = (current - 1) % count
+    else:
+        target = int(argv[1])
+        if not 0 <= target < count:
+            sys.stderr.write("nema-kbd: layout %d does not exist\n" % target)
+            return 1
+    lib.XkbLockGroup(dpy, CORE_KBD, target)
+    lib.XSync(dpy, 0)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
