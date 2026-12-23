@@ -12,7 +12,7 @@ Nema is developed within the Helwan Linux project and is designed to be usable o
 
 | | |
 | --- | --- |
-| **Release** | `2.0.0-11` (package version and release) |
+| **Release** | `0.0.1beta1-1` (beta) |
 | **Platform** | Arch Linux and Arch-based distributions |
 | **Architecture** | `x86_64` |
 | **Window manager** | IceWM |
@@ -186,10 +186,12 @@ Panel integration tests require an X11 display and D-Bus session, along with the
 
 The repository's Arch package currently declares:
 
-- `pkgver`: `2.0.0`
-- `pkgrel`: `11`
+- `pkgver`: `0.0.1beta1`
+- `pkgrel`: `1`
 
-Together these form the package version **`2.0.0-11`**. The package release number may change independently of the component source versions as packaging and integration fixes are made.
+Together these form the package version **`0.0.1beta1-1`**. This is a beta release. Component source versions are numbered separately.
+
+`pacman` treats `0.0.1beta1-1` as older than the earlier `2.0.0` builds. If you installed one of those, install this package with `pacman -U` and confirm the downgrade.
 
 This repository revision includes the single-package distribution and accumulated desktop integration work. The display-layout restoration logic validates saved layouts against the connected displays before applying them.
 
