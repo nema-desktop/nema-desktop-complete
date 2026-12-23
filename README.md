@@ -1,153 +1,177 @@
 # Nema Desktop
 
-**Nema Desktop 2.0.0-11** is an independent, lightweight desktop environment for X11, built around IceWM and designed to provide a coherent desktop experience through Nema's own integrated components.
+**Nema Desktop 2.0.0-11** is an IceWM-based desktop environment for **X11**. It brings together a set of Nema-developed desktop components to provide an integrated session, panel, application menu, file manager, settings center, and wallpaper manager.
 
-Nema is developed as part of the Helwan Linux project, but it is packaged as a single installable Arch Linux package named **`nema`**. The package builds and installs the desktop components from source; users do not need to install each Nema component separately.
+Nema is developed within the Helwan Linux project and is designed to be usable on Arch Linux and compatible distributions. Its primary distribution format is a single Arch package named **`nema`**: users install the desktop as one package rather than installing each Nema component individually.
 
-- **Version:** 2.0.0-11
-- **Platform:** Arch Linux and Arch-based distributions
-- **Architecture:** x86_64
-- **Window manager:** IceWM
-- **Display system:** X11
-- **License:** GPL-3.0-or-later
-- **Project:** [Nema Desktop](https://github.com/nema-desktop)
-- **Maintainer:** Saeed Badreldin
+<p align="center">
+  <strong>One desktop. Integrated components. Your control.</strong>
+</p>
 
-## Project goals
+## Project at a glance
 
-Nema aims to provide a practical, consistent desktop environment rather than just a visual theme. It combines a window manager, session integration, desktop panel, application menu, file manager, settings tools, wallpaper manager, and supporting utilities under one project and one package.
+| | |
+| --- | --- |
+| **Release** | `2.0.0-11` (package version and release) |
+| **Platform** | Arch Linux and Arch-based distributions |
+| **Architecture** | `x86_64` |
+| **Window manager** | IceWM |
+| **Display server** | X11 |
+| **License** | GPL-3.0-or-later |
+| **Source** | [github.com/nema-desktop](https://github.com/nema-desktop) |
+| **Maintainer** | Saeed Badreldin |
 
-The project emphasizes:
+## Design goals
 
-- A lightweight desktop built on IceWM and X11.
-- Nema-developed desktop components working together as one environment.
-- A single `nema` package for straightforward installation on Arch-based systems.
-- English and Arabic support in the components that provide translations.
-- User configuration that is preserved across updates, with safe reset and diagnostic tools.
-- Optional integration with Helwan Linux applications without making those applications mandatory.
+Nema is intended to be more than a customized window-manager theme. Its components are developed to work together as a coherent desktop while remaining separate projects in the source tree.
+
+The project focuses on:
+
+- An approachable, lightweight desktop based on IceWM and X11.
+- Nema-developed tools for the core desktop experience.
+- A unified package for straightforward installation on Arch-based systems.
+- English and Arabic localization in components where translations are provided.
+- Respect for user configuration across upgrades, with diagnostic and reset tools.
+- Optional integration with Helwan Linux applications without requiring those applications as part of the Nema project itself.
+
+Nema currently uses IceWM as its window manager. It does not provide an independent window manager or a Wayland session.
 
 ## Components
 
-The `nema` package builds and installs these seven source components:
+The source repository contains seven components. The top-level Arch packaging builds and installs them together as the `nema` package.
 
-| Component | Purpose |
+| Component | Responsibility |
 | --- | --- |
-| **Nema Core (`nema-desktop`)** | Session startup and integration, IceWM configuration and theme, desktop helpers, autostart management, power and system utilities. |
-| **Nema Panel** | Panel with task management, system tray, application indicators, notifications, sound controls, keyboard layout indicator and clock. |
-| **Nema Start** | Application menu with search, favorites, recent applications, launch actions and power options. |
-| **Nema Files** | File manager and desktop icons, with file operations, archive integration and administrator actions. |
-| **Nema Settings** | Central settings application and command-line settings tools for desktop, appearance, keyboard and system options. |
-| **Nema Session** | Session management, application handling, idle and power actions, locking and supported session backends. |
-| **Nema Wallpaper** | Wallpaper manager with image modes, slideshow options and multi-monitor support. |
+| **Nema Core** (`nema-desktop`) | Desktop integration, IceWM configuration and theme, component autostart, desktop helpers, and system utilities. |
+| **Nema Panel** (`nema-panel`) | Panel, task management, tray integration, application indicators, notifications, sound and keyboard-layout controls, and clock. |
+| **Nema Start** (`nema-start`) | Application menu with search, favorites, recent applications, launch actions, and power options. |
+| **Nema Files** (`nema-files`) | File manager and desktop icons, file operations, archive integration, and administrator actions. |
+| **Nema Settings** (`nema-settings`) | Graphical settings application and command-line tools for desktop and system configuration. |
+| **Nema Session** (`nema-session`) | Session lifecycle, application handling, locking, idle and power actions, and supported session backends. |
+| **Nema Wallpaper** (`nema-wallpaper`) | Wallpaper selection and management, image placement modes, slideshows, and multi-monitor support. |
 
-The components are maintained as separate source directories under `pkg/`, but the top-level Arch packaging builds them together into one package.
-
-## Highlights
+## Features
 
 ### Desktop and session
 
-- IceWM-based desktop session with Nema configuration and theme.
-- Component-based autostart integration.
-- Session diagnostics and repair utilities.
-- Window snapping, keyboard shortcuts and desktop controls.
-- Light and dark appearance controls.
-- Screen locking, logout, suspend, restart and shutdown actions.
+- IceWM session configured and integrated by Nema.
+- Component-based autostart and runtime status tools.
+- Desktop controls, keyboard shortcuts, and window snapping.
+- Light and dark appearance options.
+- Screen locking, logout, suspend, restart, and shutdown actions, subject to the capabilities and permissions of the host system.
+- Session and configuration diagnostics.
 
 ### Panel and application menu
 
-- Task buttons and system tray integration.
-- Support for application indicators and legacy XEmbed tray applications.
-- Application indicator context menus, including submenus and checkable items.
+- Task buttons and workspace integration.
+- System tray support, including StatusNotifier and legacy XEmbed applications.
+- Application-indicator menus with nested and checkable items.
 - Sound and keyboard-layout controls.
-- Nema Start menu with application search, favorites and recent applications.
-- Power options and application launch actions.
+- Application search, favorites, and recently used applications in Nema Start.
+- Application launch and session power actions.
 
 ### Files and desktop
 
-- Nema Files is the integrated file manager and desktop-icon provider.
-- Desktop shortcuts for This PC, Home and Trash.
-- File operations and context-menu actions.
-- Archive actions for integration with Helwan Compress when installed.
-- Open terminal here, using the configured Nema terminal preference and available fallbacks.
+- Nema Files as the integrated file manager and desktop-icon provider.
+- Desktop entries for common locations such as This PC, Home, and Trash.
+- File operations, context-menu actions, and undo/redo support where implemented.
+- Archive actions that integrate with Helwan Compress when it is installed.
+- Open-terminal-here using the configured terminal preference and available fallbacks.
 - Administrator actions mediated through PolicyKit.
+- GVFS-based access to supported removable, network, and mobile-device locations when the relevant system services and GVFS backends are installed.
 
 ### Settings and system tools
 
-- Desktop, appearance, keyboard and system settings.
-- Software update and package-management entry points.
-- User and power-related controls.
-- Display layout saving and restoration for connected monitors.
+- Settings for desktop behavior, appearance, displays, keyboard, sound, power, and other system options.
+- Software and package-management entry points.
+- Display-layout saving and restoration, with validation against connected displays.
 - `nema-doctor` for diagnostics and `nema-reset` for restoring default configuration.
 
-### Wallpaper and multi-monitor support
+### Wallpaper and multiple displays
 
-- Multiple wallpaper folders and common image formats supported by installed image loaders.
-- Fill, fit, stretch, center, tile and span modes.
+- Common image formats supported by the installed image loaders.
+- Fill, fit, stretch, center, tile, and span placement modes.
 - Per-monitor wallpaper settings.
-- Optional automatic wallpaper changes.
-- Saved display layouts are validated against the currently connected screens before they are restored.
+- Optional automatic wallpaper changes and slideshow controls.
+- Saved display layouts are checked against the currently connected displays before restoration.
+
+Feature availability can depend on the host distribution, installed services, hardware, permissions, and optional packages.
 
 ## Installation
 
-### Build and install on Arch Linux or Helwan Linux
+### Arch Linux and Helwan Linux
 
-Install the standard Arch build tools if they are not already available, then run the supplied build script from the project root:
+The primary supported packaging path is the single Arch Linux package in the `nema/` directory.
+
+From the repository root, run the build-and-install script as a **normal user**:
 
 ```bash
 ./build-all.sh
 ```
 
-The script checks package dependencies, creates the source archive, builds the `nema` package and installs it. Run it as a normal user; it invokes `sudo` through `makepkg` when installation requires administrator privileges.
+The script checks the package dependencies, creates the source archive, builds the package, and installs it. It must not be run as root; package installation uses `sudo` when required.
 
-Alternatively, build and install manually:
+To build manually:
 
 ```bash
 cd nema
-./check-deps.sh
-./make-source.sh
+bash check-deps.sh
+bash make-source.sh
 makepkg -si
 ```
 
-`makepkg` installs the dependencies declared by the package when needed. Review the package build prompts before confirming installation.
-
-After installation, log out and select **Nema Desktop** from the display manager's session list. Once logged in, run:
+Review the dependency and installation prompts before confirming. After installation, log out and select **Nema Desktop** in your display manager. Once the session starts, run:
 
 ```bash
 nema-doctor
 ```
 
-This checks the Nema installation and session components.
+This checks the installed Nema components and reports detected problems.
 
-## Optional Helwan integrations
+### Other distributions
 
-The following Helwan applications are optional and are not required to build or run the core desktop:
+The repository includes Debian/Ubuntu and Fedora packaging scripts under `packaging/`. These scripts are provided as packaging work in progress; the Arch package is the primary installation and CI-tested distribution path. Consult the scripts and their build requirements before attempting to create packages for another distribution.
 
-- `hel-terminal` — preferred terminal when installed; otherwise Nema uses its configured fallback.
-- `hel-compress` — archive actions in Nema Files and related menus.
-- `hpi` — Helwan package installer menu integration.
+## Optional integrations
 
-Other optional packages can add capabilities such as Android MTP access, SMB shares, brightness controls and additional session backends. The package metadata lists the optional dependencies.
+The following Helwan applications are optional integrations, not prerequisites for the Nema source components:
+
+- **Helwan Terminal** (`hel-terminal`) — preferred terminal when installed; otherwise Nema uses its configured fallback.
+- **Helwan Compress** (`hel-compress`) — archive actions in Nema Files and related menus.
+- **Helwan Package Installer** (`hpi`) — package-installer menu integration.
+
+Additional optional packages can enable capabilities such as Android MTP access, SMB shares, brightness controls, and alternative session backends. The `optdepends` array in `nema/PKGBUILD` is the authoritative list for the Arch package.
+
+**Packaging note:** the current Arch package also declares several third-party desktop applications and services as mandatory dependencies. Review `nema/PKGBUILD` for the exact dependency list before installation; not every dependency is a Nema-developed component.
 
 ## Useful commands
 
 | Command | Purpose |
 | --- | --- |
-| `nema-doctor` | Check the desktop installation and report problems. |
+| `nema-doctor` | Check the Nema installation and report detected problems. |
 | `nema-reset` | Back up and restore Nema's default user configuration. |
-| `nema-autostart --list` | Show which autostart components are selected and why. |
+| `nema-autostart --list` | List autostart components and explain selection. |
 | `nema-autostart --status` | Show component runtime status. |
 | `nema-theme` | Inspect or change the desktop theme. |
 | `nema-kbd` | Inspect and change the keyboard layout. |
-| `nema-power` | Run supported lock, logout and power actions. |
+| `nema-power` | Run supported lock, logout, and power actions. |
 | `nema-wallpaper` | Open and control the wallpaper manager. |
 
-User configuration is stored under `~/.config/nema/`. Nema keeps user-edited configuration during updates and can place changed defaults alongside existing files rather than silently replacing user settings. Logs and runtime state are stored under the user's cache and state directories.
+User configuration is stored under `~/.config/nema/`. Nema is designed to preserve user-edited configuration during upgrades rather than silently overwrite it. Logs and runtime state are stored in the user's standard cache and state directories.
 
-## Building and testing
+## Build and tests
 
-The repository includes component-level tests, integration tests and GitHub Actions workflows. The Arch CI workflow builds the single package, installs it in an Arch container, starts a desktop smoke test on a virtual X server, and runs selected unit and tray integration tests.
+The repository includes component-level tests and a GitHub Actions workflow. The current Arch CI workflow:
 
-To run selected tests locally, use the commands documented by each component. For example:
+1. Installs the package's declared dependencies in an Arch Linux container.
+2. Builds the single `nema` package as an unprivileged user.
+3. Installs the resulting package.
+4. Runs selected tests for Nema Session, Wallpaper, Core, Start, and Panel, including selected tray integration tests.
+5. Runs a desktop smoke test on a virtual X server and uploads its logs and screenshots as an artifact.
+
+The workflow does **not** provide complete automated coverage of every feature or every component. In particular, the presence of a component in the package should not be interpreted as proof that all of its interactive behavior is covered by CI.
+
+Selected tests can be run locally from the repository root:
 
 ```bash
 make -C pkg/nema-session check
@@ -156,32 +180,40 @@ make -C pkg/nema-wallpaper test-unit
 (cd pkg/nema-start && python -m unittest discover -s tests)
 ```
 
-Some integration tests require additional X11, D-Bus or virtual-display utilities. Consult the relevant component README before running them.
+Panel integration tests require an X11 display and D-Bus session, along with the relevant X11 test utilities. See each component's README and test scripts for its specific requirements.
 
-The repository also contains Debian/Ubuntu and Fedora packaging scripts. The primary supported installation path documented here is the single Arch package.
+## Release information
 
-## Version 2.0.0-11
+The repository's Arch package currently declares:
 
-This revision includes the Nema 2.0.0 single-package distribution and the accumulated desktop integration work. The specific change in `2.0.0-11` tightens display-layout restoration: a saved layout is rejected unless it describes exactly the screens currently connected. This follows the previous display-safety fixes for invalid saved data and negative monitor positions.
+- `pkgver`: `2.0.0`
+- `pkgrel`: `11`
 
-See [CHANGES.md](CHANGES.md) for the revision history.
+Together these form the package version **`2.0.0-11`**. The package release number may change independently of the component source versions as packaging and integration fixes are made.
 
-## AI-assisted development and code review
+This repository revision includes the single-package distribution and accumulated desktop integration work. The display-layout restoration logic validates saved layouts against the connected displays before applying them.
 
-AI tools were used as **development assistants** to help identify, investigate and correct software errors during the development of Nema.
+For the authoritative release history, consult the repository's Git history and release information. (A separate `CHANGES.md` file is not included in this source archive.)
 
-The project maintainer, **Saeed Badreldin**, reviewed the source code and the resulting changes. AI assistance does not replace the maintainer's review, engineering decisions or responsibility for the project. The final code review and acceptance of changes remain with the maintainer.
+## AI-assisted development disclosure
 
-This disclosure describes the use of AI as a support tool; it does not imply that the project was generated or independently maintained by an AI system.
+AI tools were used as development assistants during Nema's development, including helping investigate errors and review possible fixes.
 
-## Contributing and reporting issues
+The project maintainer, **Saeed Badreldin**, is responsible for the project's engineering decisions, source review, testing, and acceptance of changes. AI assistance does not replace maintainer review or imply that Nema was autonomously generated or maintained by an AI system.
 
-Bug reports, reproducible test cases and focused contributions are welcome through the project's GitHub organization:
+## Contributing and bug reports
 
-[https://github.com/nema-desktop](https://github.com/nema-desktop)
+Bug reports, reproducible test cases, and focused contributions are welcome through the [Nema Desktop GitHub organization](https://github.com/nema-desktop).
 
-When reporting a problem, include the Nema version, distribution, session type, relevant logs and clear steps to reproduce it. Do not include passwords, private keys or other sensitive information in reports.
+When reporting a problem, include:
+
+- Nema package version.
+- Distribution and version.
+- Session and display-server information.
+- Relevant logs and clear reproduction steps.
+
+Do not include passwords, private keys, personal data, or other sensitive information in public reports.
 
 ## License
 
-Nema Desktop is distributed under the **GNU General Public License, version 3 or (at your option) any later version**. See the `nema/LICENSE` file included with this source package.
+Nema Desktop is distributed under the **GNU General Public License, version 3 or (at your option) any later version**. See the `nema/LICENSE` file included in this repository.
