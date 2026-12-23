@@ -1693,6 +1693,8 @@ typedef struct { int screen_number; short x_org, y_org, width, height; } XinScre
 static XinScreen *(*p_XineramaQueryScreens)(Display *, int *);
 static int (*p_XineramaIsActive)(Display *);
 
+static int root_h;                      /* set by mons_query */
+
 static void mons_query(void)
 {
     static bool tried;
@@ -1704,11 +1706,23 @@ static void mons_query(void)
             *(void **)(&p_XineramaIsActive) = dlsym(h, "XineramaIsActive");
         }
     }
+    /* The live size of the root window: DisplayWidth/Height keep the values from
+     * connection time, and some servers (Xvfb) can report a Xinerama screen
+     * larger than the root, which would put a bottom panel off screen. */
+    Window rr;
+    int gx, gy;
+    unsigned gw, gh, gb, gd;
+    int rw = DisplayWidth(dpy, scr), rh = DisplayHeight(dpy, scr);
+    if (XGetGeometry(dpy, root, &rr, &gx, &gy, &gw, &gh, &gb, &gd)) { rw = (int)gw; rh = (int)gh; }
+    root_h = rh;
     nmons = 0;
     if (p_XineramaQueryScreens && p_XineramaIsActive && p_XineramaIsActive(dpy)) {
         int n = 0;
         XinScreen *s = p_XineramaQueryScreens(dpy, &n);
         for (int i = 0; s && i < n && nmons < MAX_PANELS; i++) {
+            if (s[i].x_org >= rw || s[i].y_org >= rh) continue;
+            if (s[i].x_org + s[i].width > rw) s[i].width = (short)(rw - s[i].x_org);
+            if (s[i].y_org + s[i].height > rh) s[i].height = (short)(rh - s[i].y_org);
             bool dup = false;                       /* mirrored outputs */
             for (int k = 0; k < nmons; k++)
                 if (mons[k].x == s[i].x_org && mons[k].y == s[i].y_org && mons[k].w == s[i].width) dup = true;
@@ -1716,7 +1730,7 @@ static void mons_query(void)
         }
         if (s) XFree(s);
     }
-    if (nmons == 0) mons[nmons++] = (Rect){ 0, 0, DisplayWidth(dpy, scr), DisplayHeight(dpy, scr) };
+    if (nmons == 0) mons[nmons++] = (Rect){ 0, 0, rw, rh };
 }
 
 static int mon_for_point(int x, int y)
@@ -1732,7 +1746,7 @@ static void panel_struts(Panel *p)
     if (!cfg.autohide) {
         int ph = PX(cfg.height);
         if (cfg.position == 0) { s[2] = p->my + ph; s[8] = p->mx; s[9] = p->mx + p->mw - 1; }
-        else { s[3] = DisplayHeight(dpy, scr) - (p->my + p->mh) + ph; s[10] = p->mx; s[11] = p->mx + p->mw - 1; }
+        else { s[3] = root_h - (p->my + p->mh) + ph; s[10] = p->mx; s[11] = p->mx + p->mw - 1; }
     }
     XChangeProperty(dpy, p->win, ATOM(_NET_WM_STRUT_PARTIAL), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)s, 12);
     XChangeProperty(dpy, p->win, ATOM(_NET_WM_STRUT), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)s, 4);
