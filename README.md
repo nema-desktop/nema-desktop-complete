@@ -195,12 +195,13 @@ This repository revision includes the single-package distribution and accumulate
 
 For the authoritative release history, consult the repository's Git history and release information. (A separate `CHANGES.md` file is not included in this source archive.)
 
-## AI-assisted development disclosure
+## AI-Assisted Development
 
-AI tools were used as development assistants during Nema's development, including helping investigate errors and review possible fixes.
+AI tools were used as supplementary development aids during Nema's development, primarily for debugging assistance, code analysis, and technical review.
 
-The project maintainer, **Saeed Badreldin**, is responsible for the project's engineering decisions, source review, testing, and acceptance of changes. AI assistance does not replace maintainer review or imply that Nema was autonomously generated or maintained by an AI system.
+All architectural decisions, implementation choices, code review, testing, and release decisions remain the responsibility of the project maintainer, **Saeed Badreldin**.
 
+Nema is an independently maintained open-source project. AI tools are used as assistants, not as substitutes for engineering judgment or project ownership.
 ## Contributing and bug reports
 
 Bug reports, reproducible test cases, and focused contributions are welcome through the [Nema Desktop GitHub organization](https://github.com/nema-desktop).
