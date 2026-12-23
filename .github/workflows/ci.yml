@@ -26,15 +26,8 @@ jobs:
         with:
           name: nema-package
           path: /tmp/nema/nema-*.pkg.tar.zst
-      - name: Start the desktop on a virtual screen
-        run: dbus-run-session -- bash ci/smoke.sh /tmp/smoke
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshot-and-logs
-          path: /tmp/smoke
+      # before the smoke test: these tests need a machine with no window manager running
       - name: Unit and tray tests
-        if: always()
         run: |
           pacman -S --noconfirm --needed xdotool libxinerama xorg-xwininfo
           make -C pkg/nema-session check
@@ -43,3 +36,11 @@ jobs:
           (cd pkg/nema-start && python -m unittest discover -s tests)
           make -C pkg/nema-panel
           (cd pkg/nema-panel && dbus-run-session -- bash tests/dbusmenu-test.sh ./nema-panel && bash tests/xembed-test.sh)
+      - name: Start the desktop on a virtual screen
+        if: always()
+        run: dbus-run-session -- bash ci/smoke.sh /tmp/smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-and-logs
+          path: /tmp/smoke
