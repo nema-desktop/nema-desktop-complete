@@ -10,6 +10,9 @@ jobs:
     steps:
       - run: pacman -Syu --noconfirm git
       - uses: actions/checkout@v4
+      # files uploaded through the web lose their executable bit
+      - name: Restore executable bits
+        run: grep -rIl '^#!' pkg ci nema | xargs -r chmod +x
       - name: Install every dependency of the package (fails on a wrong name)
         run: |
           source nema/PKGBUILD
