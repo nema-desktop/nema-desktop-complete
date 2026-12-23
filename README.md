@@ -191,8 +191,6 @@ The repository's Arch package currently declares:
 
 Together these form the package version **`0.0.1beta1-1`**. This is a beta release. Component source versions are numbered separately.
 
-`pacman` treats `0.0.1beta1-1` as older than the earlier `2.0.0` builds. If you installed one of those, install this package with `pacman -U` and confirm the downgrade.
-
 This repository revision includes the single-package distribution and accumulated desktop integration work. The display-layout restoration logic validates saved layouts against the connected displays before applying them.
 
 For the authoritative release history, consult the repository's Git history and release information. (A separate `CHANGES.md` file is not included in this source archive.)
