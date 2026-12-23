@@ -1,6 +1,6 @@
 # Nema Desktop
 
-**Nema Desktop 2.0.0-11** is an IceWM-based desktop environment for **X11**. It brings together a set of Nema-developed desktop components to provide an integrated session, panel, application menu, file manager, settings center, and wallpaper manager.
+**Nema Desktop 0.0.1beta1** is an IceWM-based desktop environment for **X11**. It brings together a set of Nema-developed desktop components to provide an integrated session, panel, application menu, file manager, settings center, and wallpaper manager.
 
 Nema is developed within the Helwan Linux project and is designed to be usable on Arch Linux and compatible distributions. Its primary distribution format is a single Arch package named **`nema`**: users install the desktop as one package rather than installing each Nema component individually.
 
