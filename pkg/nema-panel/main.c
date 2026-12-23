@@ -132,7 +132,6 @@ static int x_io_error(Display *d)
     _exit(0);
 }
 
-/* Returns an XFree()-able buffer or NULL. For format 32, data is an array of long. */
 static void *get_prop(Window w, Atom prop, Atom type, long maxlen, unsigned long *n)
 {
     Atom rt;
@@ -184,7 +183,7 @@ static void get_text_prop(Window w, char *out, size_t n)
         return;
     }
     char *name = NULL;
-    if (XFetchName(dpy, w, &name) && name) {            /* Latin-1 -> UTF-8 */
+    if (XFetchName(dpy, w, &name) && name) {
         size_t o = 0;
         for (const unsigned char *p = (const unsigned char *)name; *p && o + 3 < n; p++) {
             if (*p < 0x80) out[o++] = (char)*p;
@@ -268,7 +267,6 @@ static double text_w(const char *s, double px, bool bold)
     return w;
 }
 
-/* align: 0 left, 1 centre, 2 right; x is the anchor, cy the vertical centre */
 static void text_draw(cairo_t *cr, const char *s, double x, double cy, double maxw, double px,
                       bool bold, uint32_t col, double alpha, int align)
 {
@@ -281,7 +279,7 @@ static void text_draw(cairo_t *cr, const char *s, double x, double cy, double ma
     set_rgb(cr, col, alpha);
     cairo_move_to(cr, x0, cy - h / 2.0);
     pango_cairo_show_layout(cr, l);
-    cairo_new_path(cr);          /* move_to above leaves a current point; a later arc/line_to would draw a stray line from it */
+    cairo_new_path(cr);
     cairo_restore(cr);
     g_object_unref(l);
 }
@@ -310,7 +308,7 @@ static void text_draw(cairo_t *cr, const char *s, double x, double cy, double ma
     toy_font(cr, px, bold);
     cairo_text_extents_t e;
     cairo_text_extents(cr, buf, &e);
-    if (maxw > 0 && e.x_advance > maxw) {                  /* ellipsize on UTF-8 boundaries */
+    if (maxw > 0 && e.x_advance > maxw) {
         size_t len = strlen(buf);
         while (len > 0) {
             len--;
@@ -509,7 +507,6 @@ static void glyph_start(cairo_t *cr, double x, double y, double s, uint32_t col)
     cairo_restore(cr);
 }
 
-/* Draws an icon surface scaled into a size x size box. */
 static void draw_surface(cairo_t *cr, cairo_surface_t *s, double x, double y, double size)
 {
     int w = cairo_image_surface_get_width(s), h = cairo_image_surface_get_height(s);
@@ -524,7 +521,6 @@ static void draw_surface(cairo_t *cr, cairo_surface_t *s, double x, double y, do
     cairo_restore(cr);
 }
 
-/* Fallback when an application has no icon: a coloured disc with its first letter. */
 static void draw_letter_icon(cairo_t *cr, const char *name, double x, double y, double size)
 {
     unsigned h = 5381;
@@ -800,22 +796,15 @@ static void kbd_set(int g)
     if (g >= 0 && g < kbd_ngroups) XkbLockGroup(dpy, XkbUseCoreKbd, (unsigned)g);
 }
 
-/* ---- layout management: list, add, remove (setxkbmap) and keep panel.conf in sync ----
- * Nothing else is needed for this: no helper package. XKB keeps the layouts as "groups";
- * the panel reads them, switches between them, and (when asked) changes the list with
- * setxkbmap. The list is saved as kbd_layouts in panel.conf and re-applied at the next
- * start, so it survives X server resets and sessions that never configured a second layout. */
-
 static const char *T(const char *en, const char *ar);
 static void toast_message(const char *summary, const char *body);
 
 #define KBD_MAX 4
 typedef struct { int n; char lay[KBD_MAX][32]; char var[KBD_MAX][32]; } KbdSet;
 
-static char kbd_layout[160], kbd_variant[160], kbd_opts[320];   /* from "setxkbmap -query" */
+static char kbd_layout[160], kbd_variant[160], kbd_opts[320];
 static bool kbd_known;
 
-/* A layout list is "us,ara(azerty)": a code, optionally followed by its variant in brackets. */
 static void kbd_split(const char *layouts, const char *variants, KbdSet *k)
 {
     memset(k, 0, sizeof *k);
@@ -840,7 +829,7 @@ static void kbd_split(const char *layouts, const char *variants, KbdSet *k)
         k->n++;
     }
     const char *v = variants ? variants : "";
-    for (int i = 0; i < KBD_MAX; i++) {                 /* positional: empty entries are allowed */
+    for (int i = 0; i < KBD_MAX; i++) {
         const char *c = strchr(v, ',');
         size_t len = c ? (size_t)(c - v) : strlen(v);
         char tmp[sizeof k->var[0]];
@@ -867,7 +856,6 @@ static void kbd_join(const KbdSet *k, char *lay, size_t ln, char *var, size_t vn
     if (!anyvar) var[0] = 0;
 }
 
-/* the form kept in panel.conf: us,ara(azerty) */
 static void kbd_join_conf(const KbdSet *k, char *out, size_t n)
 {
     out[0] = 0;
@@ -878,7 +866,6 @@ static void kbd_join_conf(const KbdSet *k, char *out, size_t n)
     }
 }
 
-/* Name of a layout (and variant) for menus and lists; Arabic names when the UI is Arabic. */
 static void kbd_label(const char *code, const char *var, char *out, size_t n)
 {
     const char *nm = kbddb_name(code, var);
@@ -921,7 +908,6 @@ static void kbd_query_async(RunCb cb)
 
 static void kbd_refresh_cb(const char *out, void *ud) { (void)ud; kbd_parse_query(out); }
 
-/* ---- XKB options the panel manages: the group switch (grp:*) and the Caps Lock behaviour ---- */
 static bool opt_is_switch(const char *t) { return !strncmp(t, "grp:", 4); }
 static bool opt_is_caps(const char *t)
 {
@@ -934,8 +920,6 @@ static void opt_append(char *out, size_t n, const char *t)
     snprintf(out + l, n - l, "%s%s", l ? "," : "", t);
 }
 
-/* The full option list to give setxkbmap: what X has now, with the managed ones replaced by panel.conf.
- * When several layouts exist and nothing switches between them, kbd_options (Alt+Shift) is the fallback. */
 static void kbd_build_opts(const KbdSet *k, char *out, size_t n)
 {
     char cur[320];
@@ -952,7 +936,7 @@ static void kbd_build_opts(const KbdSet *k, char *out, size_t n)
         opt_append(out, n, t);
     }
     if (cfg.kbd_switch[0]) {
-        havegrp = true;                                   /* "none" is a choice too: no fallback then */
+        havegrp = true;
         if (strcmp(cfg.kbd_switch, "none")) opt_append(out, n, cfg.kbd_switch);
     }
     if (cfg.kbd_caps[0] && strcmp(cfg.kbd_caps, "default")) opt_append(out, n, cfg.kbd_caps);
@@ -979,7 +963,6 @@ static bool opts_same(const char *a, const char *b)
     return na == nb;
 }
 
-/* Key repeat: XKB keeps one delay and one interval for the whole keyboard. */
 static void kbd_apply_repeat(void)
 {
     if (xkb_event < 0 || (!cfg.kbd_repeat_delay && !cfg.kbd_repeat_rate)) return;
@@ -991,7 +974,6 @@ static void kbd_apply_repeat(void)
     XFlush(dpy);
 }
 
-/* setxkbmap -layout L [-variant V] -option "" -option O...   (the option list comes from kbd_build_opts) */
 static bool kbd_apply_set(const KbdSet *k, bool persist);
 
 static void kbd_apply_done(const char *out, void *ud)
@@ -1003,7 +985,7 @@ static void kbd_apply_done(const char *out, void *ud)
         toast_message(T("Could not change the keyboard layout", "تعذر تغيير لغة لوحة المفاتيح"), msg ? msg + 1 : out);
         return;
     }
-    kbd_apply_repeat();                                   /* a new keymap can reset the repeat rate */
+    kbd_apply_repeat();
     kbd_query_async(kbd_refresh_cb);
 }
 
@@ -1097,7 +1079,6 @@ static void kbd_move_up(int idx)
     kbd_apply_set(&k, true);
 }
 
-/* A managed setting changed: keep it in panel.conf and apply it now. */
 static void kbd_set_option(const char *key, const char *val)
 {
     if (!strcmp(key, "kbd_switch")) str_copy(cfg.kbd_switch, sizeof cfg.kbd_switch, val);
@@ -1122,7 +1103,6 @@ static void kbd_set_repeat(int delay, int rate)
     kbd_apply_repeat();
 }
 
-/* panel.conf: kbd_layouts / kbd_switch / kbd_caps / kbd_repeat_* are applied at start and on reload when X differs */
 static void kbd_boot_cb(const char *out, void *ud)
 {
     (void)ud;
@@ -1191,7 +1171,7 @@ typedef struct {
 } Notif;
 
 #define MAX_NOTIFS 40
-static Notif    notifs[MAX_NOTIFS];       /* oldest first */
+static Notif    notifs[MAX_NOTIFS];
 static int      nnotifs;
 static uint32_t next_nid = 1;
 
@@ -1201,9 +1181,9 @@ static uint32_t next_nid = 1;
 
 typedef struct {
     Window w;
-    bool wants_map;       /* _XEMBED_INFO says "mapped" */
-    bool cfg_hidden;      /* matched cfg.tray_hide */
-    bool shown;           /* currently mapped by us */
+    bool wants_map;
+    bool cfg_hidden;
+    bool shown;
     char cls[64];
     int  x, y, size;
 } TrayIcon;
@@ -1241,8 +1221,8 @@ typedef struct { int x, y, w, h; RKind kind; int arg; Window win; } PRegion;
 typedef struct {
     Window win;
     cairo_surface_t *surf;
-    int mx, my, mw, mh;          /* monitor rectangle */
-    int wx, wy, w, h;            /* current window geometry */
+    int mx, my, mw, mh;
+    int wx, wy, w, h;
     bool primary, hidden;
     int hover;
     PRegion reg[MAX_REGIONS];
@@ -1311,8 +1291,6 @@ static bool same_app(const Client *a, const Client *b)
     return a->cls[0] && !strcasecmp(a->cls, b->cls);
 }
 
-/* group_windows: fold the windows of one application into its first button;
- * the active window, if it is one of them, represents the group. */
 static int group_tasks(TaskItem *t, int n)
 {
     int out = 0;
@@ -1404,7 +1382,6 @@ static void tray_position(Panel *p, int x0, int isz, int gap, int cy)
 
 static const char *T(const char *en, const char *ar);
 static bool panel_rtl(void) { return cfg.direction == 2 || (cfg.direction == 0 && !strcmp(T("l", "r"), "r")); }
-/* the x of a box of width w, laid out left-to-right at x, on a panel of width W */
 static int flip(int x, int w, int W) { return panel_rtl() ? W - x - w : x; }
 
 static void panel_draw(Panel *p)
@@ -1458,7 +1435,7 @@ static void panel_draw(Panel *p)
         }
 
         /* ---- right side, laid out from the edge inwards ---- */
-        if (cfg.power_button) {   /* power menu: lock, suspend, log out, restart, shut down */
+        if (cfg.power_button) {
             int w = PX(30);
             int cx = flip(right - w, w, W);
             bool hv = p->hover == p->nreg;
@@ -1485,7 +1462,7 @@ static void panel_draw(Panel *p)
             }
             right -= w + gap;
         }
-        {   /* notifications */
+        {
             int w = PX(32) + (nnotifs ? PX(8) : 0);
             int cx = flip(right - w, w, W);
             bool hv = p->hover == p->nreg;
@@ -1515,7 +1492,7 @@ static void panel_draw(Panel *p)
             text_draw(cr, buf, rtl ? cx + PX(6) : cx + PX(26), cy, 0, PX(11), false, th.fg, 0.9, 0);
             right -= w + gap;
         }
-        {   /* network */
+        {
             int w = PX(30);
             int cx = flip(right - w, w, W);
             bool hv = p->hover == p->nreg;
@@ -1535,7 +1512,7 @@ static void panel_draw(Panel *p)
             glyph_speaker(cr, cx + PX(5), cy - PX(10), PX(20), th.fg, vol_get()->pct, vol_get()->muted);
             right -= w + gap;
         }
-        if (kbd_ngroups > 0 || xkb_event >= 0) {   /* always visible: with one layout a click opens the layout menu */
+        if (kbd_ngroups > 0 || xkb_event >= 0) {
             const char *code = kbd_ngroups > 0 ? kbd_code[kbd_group & 3] : "--";
             int w = (int)text_w(code, PX(11), true) + PX(14);
             int cx = flip(right - w, w, W);
@@ -1686,7 +1663,7 @@ done:
 typedef struct { int x, y, w, h; } Rect;
 static Rect mons[MAX_PANELS];
 static int  nmons;
-static bool g_ar;                                    /* Arabic UI strings */
+static bool g_ar;
 static const char *T(const char *en, const char *ar) { return g_ar ? ar : en; }
 
 typedef struct { int screen_number; short x_org, y_org, width, height; } XinScreen;
@@ -1709,7 +1686,7 @@ static void mons_query(void)
         int n = 0;
         XinScreen *s = p_XineramaQueryScreens(dpy, &n);
         for (int i = 0; s && i < n && nmons < MAX_PANELS; i++) {
-            bool dup = false;                       /* mirrored outputs */
+            bool dup = false;
             for (int k = 0; k < nmons; k++)
                 if (mons[k].x == s[i].x_org && mons[k].y == s[i].y_org && mons[k].w == s[i].width) dup = true;
             if (!dup) mons[nmons++] = (Rect){ s[i].x_org, s[i].y_org, s[i].width, s[i].height };
@@ -1894,12 +1871,15 @@ static void tray_read_info(TrayIcon *t)
     if (d) XFree(d);
 }
 
-/* Forward pointer events intercepted by the tray manager back to the XEmbed client.
- * The passive grab keeps clicks working even when the panel's parent window is
- * otherwise the only window receiving pointer events in the tray area. */
 static void tray_forward_button(const XButtonEvent *src, int type)
 {
     if (tray_find(src->window) < 0) return;
+
+    if (type == ButtonPress) {
+        XAllowEvents(dpy, ReplayPointer, src->time);
+        XFlush(dpy);
+        return;
+    }
 
     XEvent out;
     memset(&out, 0, sizeof out);
@@ -1910,8 +1890,9 @@ static void tray_forward_button(const XButtonEvent *src, int type)
     out.xbutton.subwindow = None;
     out.xbutton.send_event = True;
 
-    long mask = type == ButtonPress ? ButtonPressMask : ButtonReleaseMask;
+    long mask = ButtonReleaseMask;
     XSendEvent(dpy, src->window, False, mask, &out);
+    XFlush(dpy);
 }
 
 static void tray_add(Window w)
@@ -1935,10 +1916,9 @@ static void tray_add(Window w)
         t->cfg_hidden = t->cfg_hidden || in_csv(cfg.tray_hide, t->cls);
     }
     XReparentWindow(dpy, w, panels[0].win, 0, 0);
-    /* Receive button events here, then relay them to the embedded client. */
     XGrabButton(dpy, AnyButton, AnyModifier, w, False,
                 ButtonPressMask | ButtonReleaseMask,
-                GrabModeAsync, GrabModeAsync, None, None);
+                GrabModeSync, GrabModeAsync, None, None);
     if (wa.depth == g_depth) XSetWindowBackgroundPixmap(dpy, w, ParentRelative);
     xembed_send(w, 0 /* EMBEDDED_NOTIFY */, 0, (long)panels[0].win, 0);
     t->x = t->y = -1;
@@ -2111,7 +2091,6 @@ static void popup_resize(int w, int h)
     cairo_xlib_surface_set_size(pop.surf, w, h);
 }
 
-/* Where to put a popup anchored to a region of a panel. */
 static void anchor_xy(Panel *p, PRegion *r, int w, int h, int *x, int *y)
 {
     *x = p->wx + r->x + r->w / 2 - w / 2;
@@ -2138,8 +2117,6 @@ static void menu_sep(void)
     pop.nitems++;
 }
 
-/* menu_reset() / menu_add() build into `pop` before it is opened, so save the
- * pieces popup_open() would clear. */
 static void menu_show(int px, int py)
 {
     MenuItem items[32];
@@ -2273,7 +2250,6 @@ static VolLayout vol_layout(void)
     return L;
 }
 
-/* Which device row is at y? */
 static bool vol_row_at(const VolLayout *L, int y, bool *source, int *idx)
 {
     const AudioList *o = audio_sinks(), *in = audio_sources();
@@ -2465,7 +2441,7 @@ enum { KZ_NONE, KZ_TAB, KZ_ACTIVE, KZ_UP, KZ_DEL, KZ_SEARCH, KZ_RES, KZ_OPT };
 #define KUI_OROW    PX(36)
 
 static struct {
-    int  tab;                       /* 0 = layouts, 1 = settings */
+    int  tab;
     char q[64];
     int  res[KUI_MAXRES], nres, scroll, sel;
     XIM  im;
@@ -2561,7 +2537,6 @@ static bool kui_hit(int x, int y, int *z, int *i)
     return false;
 }
 
-/* ---- the settings rows ---- */
 static const char *kui_cur_switch(void)
 {
     if (cfg.kbd_switch[0]) return cfg.kbd_switch;
@@ -2659,7 +2634,6 @@ static void kui_cycle(int row, int dir)
     mark_dirty();
 }
 
-/* ---- drawing ---- */
 static void kui_draw(cairo_t *cr)
 {
     const int W = pop.w;
@@ -2788,7 +2762,6 @@ static void kui_draw(cairo_t *cr)
     }
 }
 
-/* ---- input ---- */
 static void kui_toggle_entry(int idx)
 {
     const KbdEntry *e = idx >= 0 && idx < kui.nres ? kbddb_at(kui.res[idx]) : NULL;
@@ -2796,7 +2769,7 @@ static void kui_toggle_entry(int idx)
     KbdSet k;
     kbd_current(&k);
     for (int j = 0; j < k.n; j++)
-        if (!strcmp(k.lay[j], e->code) && !strcmp(k.var[j], e->variant)) { kbd_remove(j); return; }   /* already active: remove it */
+        if (!strcmp(k.lay[j], e->code) && !strcmp(k.var[j], e->variant)) { kbd_remove(j); return; }
     kbd_add_entry(e->code, e->variant);
 }
 
@@ -2830,7 +2803,6 @@ static void kui_motion(int x, int y)
     if (hv != pop.hover) { pop.hover = hv; mark_dirty(); }
 }
 
-/* returns true when the key was used */
 static bool kui_key(XKeyEvent *e, KeySym ks)
 {
     if (ks == XK_Escape) return false;
@@ -3042,8 +3014,6 @@ static void toast_message(const char *summary, const char *body)
     toast_show(&n, 4000);
 }
 
-/* ---- notification store API (called from dbus.c too) ---- */
-
 uint32_t panel_notify(const char *app, uint32_t replaces, const char *summary, const char *body, int urgency, int expire_ms)
 {
     int idx = -1;
@@ -3126,7 +3096,7 @@ static void sanitize_exec(const char *in, char *out, size_t n)
 {
     size_t o = 0;
     for (const char *p = in; *p && o + 1 < n; p++) {
-        if (*p == '%' && p[1]) { p++; continue; }       /* desktop-entry field codes */
+        if (*p == '%' && p[1]) { p++; continue; }
         out[o++] = *p;
     }
     out[o] = 0;
@@ -3274,9 +3244,7 @@ static void set_dnd(bool on)
     mark_dirty();
 }
 
-/* ---- power: lock, suspend, log out, restart, shut down ---- */
-
-static int pwr_ax, pwr_ay;           /* where the power menu was opened (the confirmation reuses it) */
+static int pwr_ax, pwr_ay;
 
 static const char *power_label(PowerAction a)
 {
@@ -3309,7 +3277,6 @@ static void power_run(PowerAction a)
 {
     char err[200], tmp[256];
     if (a == PWR_SUSPEND && cfg.lock_on_suspend && power_command(&cfg, PWR_LOCK, tmp, sizeof tmp)) {
-        /* lock first, then suspend, so the screen is locked when the computer wakes up */
         if (power_do(&cfg, PWR_LOCK, NULL, err, sizeof err)) { timer_add(700, power_suspend_later, NULL); return; }
     }
     if (!power_do(&cfg, a, power_done_cb, err, sizeof err))
@@ -3352,7 +3319,6 @@ static void menu_for_power(int px, int py)
     menu_show(px, py);
 }
 
-/* The menu of an application indicator (dbusmenu): `parent` 0 is the top, a submenu replaces the list with a Back entry. */
 static int sni_mx, sni_my;
 
 static void sni_menu_show(int parent, int x, int y)
@@ -3430,8 +3396,6 @@ static void menu_activate(int id, int arg, Window tw, int ti)
     }
 }
 
-/* ---- menu builders ---- */
-
 static void menu_for_client(int ci, int rx, int ry)
 {
     Client *c = &clients[ci];
@@ -3459,7 +3423,6 @@ static void menu_for_client(int ci, int rx, int ry)
     menu_show(rx, ry);
 }
 
-/* false when the application has only one visible window */
 static bool menu_for_group(int ci, int rx, int ry)
 {
     int n = 0;
@@ -3550,7 +3513,7 @@ static void panel_press(Panel *p, XButtonEvent *e)
     if (popup_is_open()) {
         RKind owner = pop.owner;
         popup_close();
-        if (b == 1 && kind != R_NONE && owner == kind) return;       /* second click closes */
+        if (b == 1 && kind != R_NONE && owner == kind) return;
     }
     if (p->hidden) return;
 
@@ -3748,7 +3711,6 @@ static bool is_own_window(Window w)
     return w == tray_owner || (pop.win && w == pop.win) || (toast.win && w == toast.win);
 }
 
-/* kbd_shortcut = super+space | ctrl+alt+k | none : a chord that switches to the next layout */
 static bool kbd_shortcut_parse(const char *spec, unsigned *mods, KeySym *ks)
 {
     char b[64];
@@ -4035,7 +3997,6 @@ static const char *ipc_path(void)
         const char *rd = getenv("XDG_RUNTIME_DIR");
         if (rd && *rd) snprintf(p, sizeof p, "%s/nema-panel.sock", rd);
         else {
-            /* no runtime directory: stay in the user's own home, never under a guessable name in /tmp */
             const char *home = getenv("HOME");
             snprintf(p, sizeof p, "%s/.cache", home && *home ? home : "");
             mkdir(p, 0700);
@@ -4218,7 +4179,6 @@ static void ipc_accept_cb(int fd, short rev, void *ud)
     close(cfd);
 }
 
-/* returns false if another instance is already running */
 static bool ipc_init(void)
 {
     struct sockaddr_un sa;
@@ -4304,8 +4264,6 @@ static void vol_changed_cb(void) { mark_dirty(); }
 static volatile pid_t g_child;
 static void sup_sig(int s) { if (g_child > 0) kill(g_child, s); }
 
-/* The first process only watches the real panel. If the panel ever crashes
- * (signal), it is restarted, so a bug can never leave the desktop without a panel. */
 static void supervise(void)
 {
     struct sigaction sa;
@@ -4319,129 +4277,112 @@ static void supervise(void)
     int crashes = 0;
     for (;;) {
         pid_t p = fork();
-        if (p < 0) { sleep(1); continue; }
-        if (p == 0) {
-            signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_DFL); signal(SIGHUP, SIG_DFL); signal(SIGUSR1, SIG_DFL);
-            return;
-        }
+        if (p < 0) { _exit(1); }
+        if (p == 0) { signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_DFL); signal(SIGHUP, SIG_DFL); signal(SIGUSR1, SIG_DFL); return; }
         g_child = p;
-        int st;
+        int st = 0;
         while (waitpid(p, &st, 0) < 0 && errno == EINTR) {}
         g_child = 0;
-        if (WIFEXITED(st)) exit(WEXITSTATUS(st));
-        if (WIFSIGNALED(st)) {
-            LOGE("panel process died with signal %d; restarting", WTERMSIG(st));
-            time_t now = time(NULL);
-            if (now - win_start > 60) { win_start = now; crashes = 0; }
-            if (++crashes > 5) { LOGE("too many crashes, giving up"); exit(1); }
-            sleep(1);
-        }
+        if (WIFEXITED(st) && WEXITSTATUS(st) == 0) _exit(0);
+        if (WIFSIGNALED(st) && (WTERMSIG(st) == SIGTERM || WTERMSIG(st) == SIGINT)) _exit(0);
+        time_t now = time(NULL);
+        if (now - win_start > 60) { win_start = now; crashes = 0; }
+        crashes++;
+        LOGW("panel exited (%s), restart #%d", WIFSIGNALED(st) ? strsignal(WTERMSIG(st)) : "error", crashes);
+        if (crashes >= 4) { LOGE("panel crashed %d times in 60s; stopping supervisor", crashes); _exit(1); }
+        sleep(1);
     }
-}
-
-static void usage(void)
-{
-    puts("Nema Panel " NEMA_VERSION "\n"
-         "usage: nema-panel [options]\n"
-         "       nema-panel ctl <command>      (reload, toggle-start, dnd [on|off], sni-click I [B], menu-pick N, notify S | B, clear, workspace N, status, info,\n"
-         "                                     power lock|suspend|logout|restart|shutdown, kbd-next, kbd-prev, kbd-set N,\n"
-         "                                     kbd-add CODE, kbd-layouts us,ara, quit)\n"
-         "options:\n"
-         "  -v, --verbose       log debug output to stderr too\n"
-         "      --no-supervisor run without the crash-restart supervisor\n"
-         "  -V, --version\n"
-         "  -h, --help\n"
-         "Settings: ~/.config/nema/panel.conf   Log: ~/.local/state/nema/panel.log");
 }
 
 int main(int argc, char **argv)
 {
-    bool verbose = false, supervised = true;
-    if (argc >= 2 && !strcmp(argv[1], "ctl")) return ctl_main(argc - 2, argv + 2);
-    for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "-v") || !strcmp(argv[i], "--verbose")) verbose = true;
-        else if (!strcmp(argv[i], "--no-supervisor")) supervised = false;
-        else if (!strcmp(argv[i], "-V") || !strcmp(argv[i], "--version")) { puts("nema-panel " NEMA_VERSION); return 0; }
-        else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) { usage(); return 0; }
-        else { fprintf(stderr, "nema-panel: unknown option %s\n", argv[i]); usage(); return 2; }
-    }
-
     setlocale(LC_ALL, "");
-    log_init(verbose);
-    if (supervised) supervise();
-    log_init(verbose);
-    LOGI("Nema Panel %s starting", NEMA_VERSION);
-
     const char *lang = getenv("LC_ALL");
     if (!lang || !*lang) lang = getenv("LC_MESSAGES");
     if (!lang || !*lang) lang = getenv("LANG");
-    g_ar = lang && !strncmp(lang, "ar", 2);
+    if (lang && !strncasecmp(lang, "ar", 2)) g_ar = true;
+    if (argc >= 2 && !strcmp(argv[1], "ctl")) return ctl_main(argc - 2, argv + 2);
+    if (argc >= 2 && !strcmp(argv[1], "--version")) { printf("nema-panel %s\n", NEMA_VERSION); return 0; }
+    if (argc >= 2 && !strcmp(argv[1], "--help")) { printf("usage: nema-panel [--no-supervisor] [--version] | ctl <command>\n"); return 0; }
 
-    signal(SIGPIPE, SIG_IGN);
+    log_init();
+    bool supervise_on = true;
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--no-supervisor")) supervise_on = false;
+    if (supervise_on) supervise();
+
+    LOGI("starting nema-panel %s", NEMA_VERSION);
+    dpy = XOpenDisplay(NULL);
+    if (!dpy) { LOGE("cannot open X display"); return 1; }
+    scr = DefaultScreen(dpy);
+    root = RootWindow(dpy, scr);
+    XSetErrorHandler(x_error);
+    XSetIOErrorHandler(x_io_error);
+
+    for (int i = 0; i < A__COUNT; i++) at[i] = XInternAtom(dpy, atom_names[i], False);
+    state_load(&stt);
+    int w = config_load(&cfg);
+    if (w < 0) LOGI("no config file, using defaults");
+    theme_apply();
+    g_scale = detect_scale();
+
+    if (!ipc_init()) { LOGI("another nema-panel is already running"); return 0; }
+
+    XSelectInput(dpy, root, PropertyChangeMask | StructureNotifyMask);
+    visual_init();
+    panels_sync();
+    tray_init();
+    kbd_init();
+    kbd_boot();
+    vol_init(vol_changed_cb);
+    nbus_init();
+    grab_keys();
+
+    clients_update();
+    desktops_update();
+    active_update();
+    sys_poll(NULL);
+    clock_tick(NULL);
+    if (cfg.autohide) autohide_arm_all();
+
+    inotify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (inotify_fd >= 0) {
+        char dir[256];
+        str_copy(dir, sizeof dir, config_file());
+        char *sl = strrchr(dir, '/');
+        if (sl) *sl = 0;
+        if (inotify_add_watch(inotify_fd, dir, IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE) >= 0)
+            ev_add(inotify_fd, POLLIN, inotify_cb, NULL);
+    }
+
     sigset_t mask;
     sigemptyset(&mask);
     sigaddset(&mask, SIGHUP); sigaddset(&mask, SIGTERM); sigaddset(&mask, SIGINT);
     sigaddset(&mask, SIGCHLD); sigaddset(&mask, SIGUSR1);
     sigprocmask(SIG_BLOCK, &mask, NULL);
     int sfd = signalfd(-1, &mask, SFD_NONBLOCK | SFD_CLOEXEC);
-
-    for (int tries = 0; tries < 40 && !dpy; tries++) {
-        dpy = XOpenDisplay(NULL);
-        if (!dpy) usleep(500000);
-    }
-    if (!dpy) { LOGE("cannot open the X display"); return 1; }
-    XSetErrorHandler(x_error);
-    XSetIOErrorHandler(x_io_error);
-    scr = DefaultScreen(dpy);
-    root = RootWindow(dpy, scr);
-    XInternAtoms(dpy, (char **)atom_names, A__COUNT, False, at);
-
-    if (!ipc_init()) { fprintf(stderr, "nema-panel is already running\n"); LOGI("another instance is running; exiting"); return 0; }
-
-    if (config_load(&cfg) < 0) LOGI("no %s yet, using defaults", config_file());
-    state_load(&stt);
-    theme_apply();
-    g_scale = detect_scale();
-    visual_init();
-    XSelectInput(dpy, root, PropertyChangeMask | StructureNotifyMask);
-
-    panels_sync();
-    tray_init();
-    kbddb_load();
-    kbd_init();
-    kbd_boot();
-    vol_init(vol_changed_cb);
-    nbus_init(cfg.enable_notifications, cfg.enable_sni);
-    desktops_update();
-    clients_update();
-    active_update();
-    sys_poll(NULL);
-    clock_tick(NULL);
-    grab_keys();
-    if (cfg.autohide) autohide_arm_all();
-
-    mkdir_p(config_dir(), 0755);
-    inotify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    if (inotify_fd >= 0) {
-        if (inotify_add_watch(inotify_fd, config_dir(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE) >= 0)
-            ev_add(inotify_fd, POLLIN, inotify_cb, NULL);
-    }
     if (sfd >= 0) ev_add(sfd, POLLIN, signal_cb, NULL);
-    ev_add(ConnectionNumber(dpy), POLLIN, x_fd_cb, NULL);
-    ev_set_pre_poll(pre_poll);
 
-    LOGI("running: %d panel(s), scale %.2f, theme %s, argb=%d", npanels, g_scale, cfg.theme, g_argb);
-    while (!ev_quit) ev_step();
+    ev_add(ConnectionNumber(dpy), POLLIN, x_fd_cb, NULL);
+    if (w > 0) toast_message(T("Settings loaded with warnings", "تم تحميل الإعدادات مع تحذيرات"), T("See ~/.local/state/nema/panel.log", "راجع ~/.local/state/nema/panel.log"));
+
+    ev_loop(pre_poll);
 
     LOGI("shutting down");
     popup_close();
     toast_hide();
     tray_release_all();
-    XUngrabKey(dpy, AnyKey, AnyModifier, root);
+    if (tray_owner) { XSetSelectionOwner(dpy, a_tray_sel, None, CurrentTime); XDestroyWindow(dpy, tray_owner); }
     nbus_shutdown();
+    vol_shutdown();
     for (int i = 0; i < npanels; i++) panel_destroy(&panels[i]);
-    XSync(dpy, False);
-    XCloseDisplay(dpy);
+    for (int i = 0; i < nclients; i++) if (clients[i].icon) cairo_surface_destroy(clients[i].icon);
+    if (meas_cr) cairo_destroy(meas_cr);
+    if (kui.im) XCloseIM(kui.im);
+    for (int i = 0; i < 4; i++) if (ipcc[i].used) close(ipcc[i].fd);
+    if (ipc_fd >= 0) close(ipc_fd);
     if (g_sock_path[0]) unlink(g_sock_path);
+    if (sfd >= 0) close(sfd);
+    if (inotify_fd >= 0) close(inotify_fd);
+    XCloseDisplay(dpy);
     return 0;
 }
