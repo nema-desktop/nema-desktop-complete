@@ -61,15 +61,16 @@ click_client() {
     window=$1
     button=$2
 
-    # Move to the centre of the embedded client and wait until X has
-    # completed the pointer movement before generating the button event.
+    # Move to the centre of the embedded client. No --sync: it waits for the
+    # pointer to *move*, so the second click (same place) stalls for ~15s and
+    # the test client has exited by then.
     geometry=$(xdotool getwindowgeometry --shell "$window" 2>/dev/null) || return 1
     eval "$geometry"
     [ "${WIDTH:-0}" -gt 0 ] && [ "${HEIGHT:-0}" -gt 0 ] || return 1
     x=$((WIDTH / 2))
     y=$((HEIGHT / 2))
 
-    xdotool mousemove --sync --window "$window" "$x" "$y" || return 1
+    xdotool mousemove --window "$window" "$x" "$y" || return 1
     sleep 0.2
     xdotool click --clearmodifiers "$button" || return 1
 }
@@ -89,7 +90,7 @@ PP=$!
 sleep 2
 
 OUT=$XDG_RUNTIME_DIR/client.out
-"$CLIENT" 8 >"$OUT" &
+"$CLIENT" 30 >"$OUT" &
 CP=$!
 
 if ! wait_for_line "$OUT" '^docked ' 40; then
@@ -114,14 +115,22 @@ else
     chk "the icon is visible" "$visible" "1"
 
     if [ -n "$CLIENT_WIN" ] && click_client "$CLIENT_WIN" 1; then
-        wait_for_line "$OUT" '^click button=1$' 15 || true
+        wait_for_line "$OUT" '^click button=1$' 50 || true
     fi
     chk "a click reaches the application" "$(grep -c '^click button=1$' "$OUT" 2>/dev/null || true)" "1"
 
     if [ -n "$CLIENT_WIN" ] && click_client "$CLIENT_WIN" 3; then
-        wait_for_line "$OUT" '^click button=3$' 15 || true
+        wait_for_line "$OUT" '^click button=3$' 50 || true
     fi
     chk "a right click reaches the application" "$(grep -c '^click button=3$' "$OUT" 2>/dev/null || true)" "1"
+fi
+
+if [ "$fail" -ne 0 ]; then
+    echo "--- diagnostics"
+    echo "client alive: $(kill -0 "$CP" 2>/dev/null && echo yes || echo no)"
+    xdotool getmouselocation 2>&1
+    [ -n "${CLIENT_WIN:-}" ] && xwininfo -id "$CLIENT_WIN" 2>&1
+    cat "$OUT"
 fi
 
 kill "$CP" 2>/dev/null || true
