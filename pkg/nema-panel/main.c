@@ -1903,6 +1903,14 @@ static void tray_add(Window w)
     memset(t, 0, sizeof *t);
     t->w = w;
     XSelectInput(dpy, w, StructureNotifyMask | PropertyChangeMask);
+
+    /* The embedded client owns its ButtonPress selection.  Use a passive
+     * grab so the panel can receive pointer events, then forward them as
+     * synthetic X events to the client (see handle_event). */
+    XGrabButton(dpy, AnyButton, AnyModifier, w, False,
+                ButtonPressMask | ButtonReleaseMask,
+                GrabModeAsync, GrabModeAsync, None, None);
+
     tray_read_info(t);
     XClassHint ch;
     if (XGetClassHint(dpy, w, &ch)) {
@@ -1925,6 +1933,7 @@ static void tray_add(Window w)
 
 static void tray_remove(int i)
 {
+    if (i < 0 || i >= ntray) return;
     memmove(&tray[i], &tray[i + 1], (size_t)(ntray - i - 1) * sizeof(TrayIcon));
     ntray--;
     mark_dirty();
@@ -1933,6 +1942,7 @@ static void tray_remove(int i)
 static void tray_release_all(void)
 {
     for (int i = 0; i < ntray; i++) {
+        XUngrabButton(dpy, AnyButton, AnyModifier, tray[i].w);
         XUnmapWindow(dpy, tray[i].w);
         XReparentWindow(dpy, tray[i].w, root, 0, 0);
     }
@@ -3809,6 +3819,15 @@ static void handle_event(XEvent *ev)
         break;
     case ButtonPress: {
         Window w = ev->xbutton.window;
+        if (tray_find(w) >= 0) {
+            XEvent forwarded = *ev;
+            forwarded.xbutton.window = w;
+            forwarded.xbutton.subwindow = None;
+            forwarded.xbutton.send_event = True;
+            XSendEvent(dpy, w, False, ButtonPressMask, &forwarded);
+            XFlush(dpy);
+            break;
+        }
         if (toast.win && w == toast.win) { toast_hide(); break; }
         Panel *p = panel_by_window(w);
         if (popup_is_open() && !p) { popup_press(&ev->xbutton); break; }
@@ -3816,6 +3835,14 @@ static void handle_event(XEvent *ev)
         break;
     }
     case ButtonRelease:
+        if (tray_find(ev->xbutton.window) >= 0) {
+            XEvent forwarded = *ev;
+            forwarded.xbutton.subwindow = None;
+            forwarded.xbutton.send_event = True;
+            XSendEvent(dpy, ev->xbutton.window, False, ButtonReleaseMask, &forwarded);
+            XFlush(dpy);
+            break;
+        }
         if (pop.kind == PK_VOLUME && pop.dragging) {
             pop.dragging = false;
             if (ev->xbutton.window == pop.win) {
@@ -3897,7 +3924,10 @@ static void handle_event(XEvent *ev)
     }
     case ReparentNotify: {
         int ti = tray_find(ev->xreparent.window);
-        if (ti >= 0 && npanels && ev->xreparent.parent != panels[0].win) tray_remove(ti);
+        if (ti >= 0 && npanels && ev->xreparent.parent != panels[0].win) {
+            XUngrabButton(dpy, AnyButton, AnyModifier, ev->xreparent.window);
+            tray_remove(ti);
+        }
         break;
     }
     case SelectionClear:
