@@ -1894,6 +1894,26 @@ static void tray_read_info(TrayIcon *t)
     if (d) XFree(d);
 }
 
+/* Forward pointer events intercepted by the tray manager back to the XEmbed client.
+ * The passive grab keeps clicks working even when the panel's parent window is
+ * otherwise the only window receiving pointer events in the tray area. */
+static void tray_forward_button(const XButtonEvent *src, int type)
+{
+    if (tray_find(src->window) < 0) return;
+
+    XEvent out;
+    memset(&out, 0, sizeof out);
+    out.xbutton = *src;
+    out.xbutton.type = type;
+    out.xbutton.display = dpy;
+    out.xbutton.window = src->window;
+    out.xbutton.subwindow = None;
+    out.xbutton.send_event = True;
+
+    long mask = type == ButtonPress ? ButtonPressMask : ButtonReleaseMask;
+    XSendEvent(dpy, src->window, False, mask, &out);
+}
+
 static void tray_add(Window w)
 {
     if (w == None || tray_find(w) >= 0 || ntray >= MAX_TRAY || !npanels) return;
@@ -1915,6 +1935,10 @@ static void tray_add(Window w)
         t->cfg_hidden = t->cfg_hidden || in_csv(cfg.tray_hide, t->cls);
     }
     XReparentWindow(dpy, w, panels[0].win, 0, 0);
+    /* Receive button events here, then relay them to the embedded client. */
+    XGrabButton(dpy, AnyButton, AnyModifier, w, False,
+                ButtonPressMask | ButtonReleaseMask,
+                GrabModeAsync, GrabModeAsync, None, None);
     if (wa.depth == g_depth) XSetWindowBackgroundPixmap(dpy, w, ParentRelative);
     xembed_send(w, 0 /* EMBEDDED_NOTIFY */, 0, (long)panels[0].win, 0);
     t->x = t->y = -1;
@@ -1925,6 +1949,8 @@ static void tray_add(Window w)
 
 static void tray_remove(int i)
 {
+    if (i < 0 || i >= ntray) return;
+    XUngrabButton(dpy, AnyButton, AnyModifier, tray[i].w);
     memmove(&tray[i], &tray[i + 1], (size_t)(ntray - i - 1) * sizeof(TrayIcon));
     ntray--;
     mark_dirty();
@@ -1933,6 +1959,7 @@ static void tray_remove(int i)
 static void tray_release_all(void)
 {
     for (int i = 0; i < ntray; i++) {
+        XUngrabButton(dpy, AnyButton, AnyModifier, tray[i].w);
         XUnmapWindow(dpy, tray[i].w);
         XReparentWindow(dpy, tray[i].w, root, 0, 0);
     }
@@ -3809,6 +3836,7 @@ static void handle_event(XEvent *ev)
         break;
     case ButtonPress: {
         Window w = ev->xbutton.window;
+        if (tray_find(w) >= 0) { tray_forward_button(&ev->xbutton, ButtonPress); break; }
         if (toast.win && w == toast.win) { toast_hide(); break; }
         Panel *p = panel_by_window(w);
         if (popup_is_open() && !p) { popup_press(&ev->xbutton); break; }
@@ -3816,6 +3844,10 @@ static void handle_event(XEvent *ev)
         break;
     }
     case ButtonRelease:
+        if (tray_find(ev->xbutton.window) >= 0) {
+            tray_forward_button(&ev->xbutton, ButtonRelease);
+            break;
+        }
         if (pop.kind == PK_VOLUME && pop.dragging) {
             pop.dragging = false;
             if (ev->xbutton.window == pop.win) {
