@@ -85,7 +85,7 @@ Xvfb :96 -screen 0 1280x720x24 >/dev/null 2>&1 &
 XP=$!
 sleep 1.5
 
-"$PANEL" --no-supervisor >/dev/null 2>&1 &
+"$PANEL" --no-supervisor >"$XDG_RUNTIME_DIR/panel.log" 2>&1 &
 PP=$!
 sleep 2
 
@@ -131,6 +131,14 @@ if [ "$fail" -ne 0 ]; then
     xdotool getmouselocation 2>&1
     [ -n "${CLIENT_WIN:-}" ] && xwininfo -id "$CLIENT_WIN" 2>&1
     cat "$OUT"
+    echo "--- screen"
+    xwininfo -root 2>&1 | grep -E "Width|Height"
+    echo "--- panel"
+    xwininfo -name 'Nema Panel' 2>&1 | grep -E "Absolute|Width|Height"
+    echo "--- panel log"
+    cat "$XDG_RUNTIME_DIR/panel.log"
+    echo "--- panel config"
+    "$PANEL" ctl info 2>&1
 fi
 
 kill "$CP" 2>/dev/null || true
