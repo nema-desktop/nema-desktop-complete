@@ -116,12 +116,12 @@ else
     if [ -n "$CLIENT_WIN" ] && click_client "$CLIENT_WIN" 1; then
         wait_for_line "$OUT" '^click button=1$' 15 || true
     fi
-    chk "a click reaches the application" "$(grep -c '^click button=1$' "$OUT" 2>/dev/null || echo 0)" "1"
+    chk "a click reaches the application" "$(grep -c '^click button=1$' "$OUT" 2>/dev/null || true)" "1"
 
     if [ -n "$CLIENT_WIN" ] && click_client "$CLIENT_WIN" 3; then
         wait_for_line "$OUT" '^click button=3$' 15 || true
     fi
-    chk "a right click reaches the application" "$(grep -c '^click button=3$' "$OUT" 2>/dev/null || echo 0)" "1"
+    chk "a right click reaches the application" "$(grep -c '^click button=3$' "$OUT" 2>/dev/null || true)" "1"
 fi
 
 kill "$CP" 2>/dev/null || true
