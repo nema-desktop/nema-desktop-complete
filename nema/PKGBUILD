@@ -8,7 +8,7 @@
 #
 pkgname=nema
 pkgver=0.0.1beta1
-pkgrel=1
+pkgrel=2
 options=('!debug')
 pkgdesc="Nema Desktop Environment: IceWM-based desktop with its own panel, start menu, files, settings and session tools"
 arch=('x86_64')
@@ -28,7 +28,7 @@ depends=(
     'xorg-setxkbmap' 'xkeyboard-config' 'xorg-xprop' 'xorg-xrandr' 'xorg-xrdb' 'xorg-xset' 'xorg-xsetroot' 'xdotool'
     # sound, network, lock, screenshots, notifications
     'libpulse' 'pipewire' 'pipewire-pulse' 'wireplumber' 'volumeicon'
-    'network-manager-applet' 'nm-connection-editor' 'bluez' 'blueman' 'i3lock' 'scrot' 'libnotify'
+    'networkmanager' 'network-manager-applet' 'nm-connection-editor' 'bluez' 'blueman' 'i3lock' 'scrot' 'libnotify'
     # portals (file dialogs of Flatpak apps), user folders, fonts
     'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'xdg-user-dirs' 'ttf-dejavu'
     # a terminal that always exists (hel-terminal is used first when installed)
