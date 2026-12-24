@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""nema-network: the list of networks behind the panel's network icon: connect, disconnect, Wi-Fi on/off."""
+import fcntl
+import os
+import shutil
+import subprocess
+import sys
+import threading
+
+AR = os.environ.get("LANG", "").startswith("ar")
+
+
+def t(ar, en):
+    return ar if AR else en
+
+
+def fields(line):
+    """Split one line of `nmcli -t`, where ':' and '\\' inside a value are escaped with '\\'."""
+    out, current, escaped = [], "", False
+    for ch in line:
+        if escaped:
+            current += ch
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == ":":
+            out.append(current)
+            current = ""
+        else:
+            current += ch
+    return out + [current]
+
+
+def parse_wifi(text):
+    """IN-USE,SIGNAL,SECURITY,SSID -> one entry per network, the connected one first, then by signal."""
+    best = {}
+    for line in text.splitlines():
+        parts = fields(line)
+        if len(parts) != 4 or not parts[3]:
+            continue
+        used, signal = parts[0] == "*", int(parts[1]) if parts[1].isdigit() else 0
+        secure = parts[2] not in ("", "--")
+        old = best.get(parts[3])
+        if old is None or (used, signal) > (old[1], old[2]):
+            best[parts[3]] = (parts[3], used, signal, secure)
+    return sorted(best.values(), key=lambda n: (not n[1], -n[2], n[0]))
+
+
+def parse_active(text):
+    """UUID,TYPE,DEVICE,NAME of active connections -> (wired [(uuid, name)], {wifi device: uuid})"""
+    wired, wifi = [], {}
+    for line in text.splitlines():
+        parts = fields(line)
+        if len(parts) != 4:
+            continue
+        if parts[1] == "802-3-ethernet":
+            wired.append((parts[0], parts[3]))
+        elif parts[1] == "802-11-wireless":
+            wifi[parts[2]] = parts[0]
+    return wired, wifi
+
+
+def nmcli(args, stdin=None, timeout=90):
+    """(exit status, stdout, stderr); C.UTF-8 keeps Arabic network names intact."""
+    try:
+        r = subprocess.run(["nmcli", *args], input=stdin, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, env=dict(os.environ, LC_ALL="C.UTF-8"))
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 127, "", str(exc)
+    return r.returncode, r.stdout, r.stderr
+
+
+def needs_password(error):
+    low = error.lower()
+    return "secrets" in low or "password" in low or "802-11-wireless-security" in low
+
+
+def connect(ssid, password=None):
+    """Saved and open networks need nothing. The password goes on stdin, never on the command line."""
+    if password is None:
+        return nmcli(["--wait", "60", "device", "wifi", "connect", ssid])
+    return nmcli(["--wait", "60", "--ask", "device", "wifi", "connect", ssid], stdin=password + "\n")
+
+
+def only_instance():
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~"), "nema-network.lock")
+    handle = open(path, "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return None
+    return handle
+
+
+def main():
+    lock = only_instance()
+    if lock is None:          # a second click on the icon: the window is already open
+        return 0
+
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    win = Gtk.Window(title=t("الشبكة", "Network"), default_width=380, default_height=430)
+    win.set_position(Gtk.WindowPosition.MOUSE)
+    win.set_keep_above(True)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=10)
+    win.add(box)
+
+    top = Gtk.Box(spacing=8)
+    top.pack_start(Gtk.Label(label=t("الواي فاي", "Wi-Fi"), xalign=0), True, True, 0)
+    radio = Gtk.Switch()
+    top.pack_end(radio, False, False, 0)
+    box.pack_start(top, False, False, 0)
+
+    listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+    scroll = Gtk.ScrolledWindow()
+    scroll.add(listing)
+    box.pack_start(scroll, True, True, 0)
+    status = Gtk.Label(xalign=0, wrap=True)
+    box.pack_start(status, False, False, 0)
+    state = {"busy": False, "filling": False}
+
+    def background(work, done):
+        threading.Thread(target=lambda: GLib.idle_add(done, work()), daemon=True).start()
+
+    def ask_password(ssid):
+        d = Gtk.Dialog(title=ssid, transient_for=win, modal=True)
+        d.add_buttons(t("إلغاء", "Cancel"), Gtk.ResponseType.CANCEL, t("اتصال", "Connect"), Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        entry = Gtk.Entry(visibility=False, activates_default=True)
+        d.get_content_area().add(Gtk.Label(label=t("كلمة سر الشبكة", "Network password")))
+        d.get_content_area().add(entry)
+        d.show_all()
+        password = entry.get_text() if d.run() == Gtk.ResponseType.OK else None
+        d.destroy()
+        return password
+
+    def action(work, ssid=None, retried=False):
+        if state["busy"]:
+            return
+        state["busy"] = True
+        status.set_text(t("جارٍ التنفيذ…", "Working…"))
+
+        def done(result):
+            state["busy"] = False
+            code, _out, error = result
+            if code and ssid and not retried and needs_password(error):
+                password = ask_password(ssid)
+                if password:
+                    return action(lambda: connect(ssid, password), ssid, True)
+            refresh(error.strip() if code else "")
+
+        background(work, done)
+
+    def row(text, label, work, ssid=None):
+        line = Gtk.Box(spacing=8, margin=6)
+        line.pack_start(Gtk.Label(label=text, xalign=0), True, True, 0)
+        button = Gtk.Button(label=label)
+        button.connect("clicked", lambda _b: action(work, ssid))
+        line.pack_end(button, False, False, 0)
+        listing.add(line)
+
+    def read():
+        wired = nmcli(["-t", "-f", "UUID,TYPE,DEVICE,NAME", "connection", "show", "--active"], timeout=15)
+        on = nmcli(["radio", "wifi"], timeout=15)[1].strip() == "enabled"
+        wifi = nmcli(["-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "device", "wifi", "list", "--rescan", "auto"],
+                     timeout=30) if on else (0, "", "")
+        return wired, on, wifi
+
+    def show(result, message):
+        (code, active, error), on, (_code, networks, _error) = result
+        for child in listing.get_children():
+            child.destroy()
+        state["filling"] = True      # setting the switch must not be taken as a click
+        radio.set_active(on)
+        state["filling"] = False
+        wired, wifi = parse_active(active)
+        for uuid, name in wired:
+            row("%s  (%s)" % (name, t("سلكي، متصل", "wired, connected")), t("قطع", "Disconnect"),
+                lambda u=uuid: nmcli(["connection", "down", "uuid", u]))
+        found = parse_wifi(networks)
+        for ssid, used, signal, secure in found:
+            text = "%s%s  %d%%%s" % ("✓ " if used else "", ssid, signal, "  🔒" if secure else "")
+            if used and wifi:
+                row(text, t("قطع", "Disconnect"), lambda u=next(iter(wifi.values())): nmcli(["connection", "down", "uuid", u]))
+            else:
+                row(text, t("اتصال", "Connect"), lambda s=ssid: connect(s), ssid)
+        listing.show_all()
+        if code:
+            message = error.strip() or t("NetworkManager لا يعمل", "NetworkManager is not running")
+        elif not message and not on:
+            message = t("الواي فاي مغلق", "Wi-Fi is off")
+        elif not message and not found:
+            message = t("لا توجد شبكات واي فاي", "No Wi-Fi networks found")
+        status.set_text(message)
+
+    def refresh(message=""):
+        status.set_text(t("جارٍ البحث…", "Searching…"))
+        background(read, lambda result: show(result, message))
+
+    def switched(switch, _param):
+        if not state["filling"]:
+            value = "on" if switch.get_active() else "off"
+            action(lambda: nmcli(["radio", "wifi", value]))
+
+    bar = Gtk.Box(spacing=8)
+    again = Gtk.Button(label=t("تحديث", "Refresh"))
+    again.connect("clicked", lambda _b: state["busy"] or refresh())
+    bar.pack_start(again, False, False, 0)
+    if shutil.which("nm-connection-editor"):
+        edit = Gtk.Button(label=t("إعدادات الشبكة", "Network settings"))
+        edit.connect("clicked", lambda _b: subprocess.Popen(["nm-connection-editor"], start_new_session=True))
+        bar.pack_end(edit, False, False, 0)
+    box.pack_start(bar, False, False, 0)
+
+    radio.connect("notify::active", switched)
+    win.connect("key-press-event", lambda w, e: e.keyval == 0xFF1B and w.destroy())    # Esc
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    refresh()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
