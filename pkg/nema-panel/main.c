@@ -3617,7 +3617,10 @@ static void panel_press(Panel *p, XButtonEvent *e)
         if (g_net.type == NET_NONE) snprintf(m, sizeof m, "%s", T("Not connected", "غير متصل"));
         else if (g_net.type == NET_WIFI) snprintf(m, sizeof m, "Wi-Fi %d%%", g_net.signal);
         else snprintf(m, sizeof m, "%s", T("Wired connection", "اتصال سلكي"));
-        if (b == 1) toast_message(T("Network", "الشبكة"), m);
+        if (b == 1 || b == 3) {                 /* the list of networks; the old message without it */
+            if (cmd_exists("nema-network")) spawn_shell("nema-network");
+            else toast_message(T("Network", "الشبكة"), m);
+        }
         break;
     }
     case R_BAT: {
