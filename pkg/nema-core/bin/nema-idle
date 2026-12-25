@@ -3,7 +3,7 @@
 
 Config (re-read every cycle, so changes apply at once): ~/.config/nema/idle.conf
     lock_seconds=600     lock the screen after this many idle seconds (0 = never, default 600)
-    blank_seconds=0      turn the display off after this many idle seconds (0 = never, default 0)
+    blank_seconds=0      turn the display off after this many idle seconds (0 = never, default 900)
 Uses the X screen saver extension (libXss) to read the idle time; no extra packages.
 Env (tests): NEMA_IDLE_LOCK_CMD, NEMA_IDLE_BLANK_CMD, NEMA_IDLE_INTERVAL, NEMA_CONF.
 """
@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-DEFAULTS = {"lock_seconds": 600, "blank_seconds": 0, "battery_lock_seconds": 0}
+DEFAULTS = {"lock_seconds": 600, "blank_seconds": 900, "battery_lock_seconds": 0}
 
 
 def conf_path():
@@ -95,7 +95,28 @@ def inhibited(out=output):
     words = out(["xprop", "-root", "_NET_ACTIVE_WINDOW"]).split()
     if not words or not words[-1].startswith("0x") or int(words[-1], 16) == 0:
         return False
-    return "_NET_WM_STATE_FULLSCREEN" in out(["xprop", "-id", words[-1], "_NET_WM_STATE"])
+    if "_NET_WM_STATE_FULLSCREEN" in out(["xprop", "-id", words[-1], "_NET_WM_STATE"]):
+        return True
+    return playing_video(words[-1], out)
+
+
+def stop_x_timers():
+    """The X server blanks the screen by itself after 10 minutes, even during a video.
+    Turn its timers off: idle.conf decides. DPMS stays enabled, so blanking still works."""
+    for argv in (["xset", "s", "off"], ["xset", "s", "noblank"], ["xset", "dpms", "0", "0", "0"]):
+        output(argv)
+
+
+VIDEO_APPS = ("mpv", "vlc", "celluloid", "totem", "smplayer", "firefox", "chromium",
+              "google-chrome", "brave")
+
+
+def playing_video(window, out=output):
+    """A video player or browser is in front and sound is playing (also when not full screen)."""
+    cls = out(["xprop", "-id", window, "WM_CLASS"]).lower()
+    if not any(app in cls for app in VIDEO_APPS):
+        return False
+    return "Corked: no" in out(["env", "LC_ALL=C", "pactl", "list", "sink-inputs"])
 
 
 def on_battery(root="/sys/class/power_supply"):
@@ -125,6 +146,7 @@ def main():
     locked = blanked = False
     held = float("-inf")  # last time something asked us to wait
     while True:
+        stop_x_timers()  # every time: other programs can turn them on again
         cfg = read_conf()
         if cfg["battery_lock_seconds"] and on_battery():
             cfg["lock_seconds"] = cfg["battery_lock_seconds"]

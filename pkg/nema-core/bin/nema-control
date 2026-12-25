@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from datetime import datetime
 
 AR = os.environ.get("LANG", "").startswith("ar")
 LID = ("suspend", "lock", "ignore", "poweroff")
@@ -30,6 +31,18 @@ def lid_command(battery, mains):
 def terminal_command(action):
     """Commands that need to talk to the user run in a terminal that stays open."""
     return ["xterm", "-hold", "-e"] + {"update": ["sudo", "pacman", "-Syu"], "password": ["passwd"]}[action]
+
+
+def parse_time(text):
+    """What `timedatectl set-time` accepts, from what a person types; None if it is not a time."""
+    text = " ".join(text.split()).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "0123456789" * 2))
+    for given, result in (("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S"), ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"),
+                          ("%Y-%m-%d", "%Y-%m-%d"), ("%H:%M:%S", "%H:%M:%S"), ("%H:%M", "%H:%M:%S")):
+        try:
+            return datetime.strptime(text, given).strftime(result)
+        except ValueError:
+            pass
+    return None
 
 
 def output(argv):
@@ -151,7 +164,19 @@ def main():
     add(t("ضبط الوقت تلقائياً", "Set time automatically"), ntp)
     when = Gtk.Entry(placeholder_text="2026-12-22 14:30:00")
     add(t("ضبط يدوي", "Set manually"), when)
-    add("", button(t("تغيير الوقت", "Change time"), lambda: run(["timedatectl", "set-time", when.get_text()])))
+
+    def change_time():
+        value = parse_time(when.get_text())
+        if not value:
+            error(t("اكتب الوقت هكذا: 2026-12-22 14:30 أو 14:30 فقط",
+                    "Type the time like this: 2026-12-22 14:30, or just 14:30"))
+        elif ntp.get_active():
+            error(t("أوقف «ضبط الوقت تلقائياً» أولاً ثم غيّر الوقت",
+                    "Turn off “Set time automatically” first, then change the time"))
+        else:
+            run(["timedatectl", "set-time", value])
+
+    add("", button(t("تغيير الوقت", "Change time"), change_time))
 
     if shutil.which("xterm"):
         for ar, en, action in (("تحديث النظام", "Update the system", "update"),
