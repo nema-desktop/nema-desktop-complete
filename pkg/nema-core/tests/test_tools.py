@@ -208,7 +208,7 @@ class Idle(Env):
 
     def test_conf_parsing(self):
         p = os.path.join(self.tmp, "idle.conf")
-        self.assertEqual(self.idle.read_conf(p), {"lock_seconds": 600, "blank_seconds": 0, "battery_lock_seconds": 0})
+        self.assertEqual(self.idle.read_conf(p), {"lock_seconds": 600, "blank_seconds": 900, "battery_lock_seconds": 0})
         open(p, "w").write("# c\nlock_seconds = 120\nblank_seconds=\"30\"\nbogus=1\n")
         self.assertEqual(self.idle.read_conf(p), {"lock_seconds": 120, "blank_seconds": 30, "battery_lock_seconds": 0})
         open(p, "w").write("lock_seconds=abc\n")
