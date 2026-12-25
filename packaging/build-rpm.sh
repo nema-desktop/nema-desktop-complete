@@ -17,7 +17,7 @@ License:    GPL-3.0-or-later
 URL:        https://github.com/nema-desktop
 Requires:   icewm picom dunst lxpolkit gnome-keyring dbus-x11 librsvg2 gvfs udisks2 shared-mime-info
 Requires:   python3 python3-gobject python3-cairo gtk3 setxkbmap xkeyboard-config xprop xrandr xrdb
-Requires:   xset xsetroot xdotool pulseaudio-utils i3lock scrot libnotify xdg-user-dirs xterm
+Requires:   xset xsetroot xdotool pulseaudio-utils i3lock scrot libnotify xdg-user-dirs xterm polkit sudo
 Recommends: xcape pipewire-pulseaudio wireplumber volumeicon network-manager-applet nm-connection-editor
 Recommends: bluez blueman xdg-desktop-portal-gtk dejavu-sans-fonts webp-pixbuf-loader geany imv zathura
 Recommends: mpv cups system-config-printer power-profiles-daemon
