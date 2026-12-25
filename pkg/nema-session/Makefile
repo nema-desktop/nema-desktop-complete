@@ -24,7 +24,7 @@ LANGS    := $(patsubst po/%.po,%,$(wildcard po/*.po))
 MOS      := $(foreach l,$(LANGS),build/locale/$(l)/LC_MESSAGES/nema-session.mo)
 TESTS    := $(patsubst tests/%.c,build/tests/%,$(wildcard tests/test_*.c)) build/tests/mock-system
 
-all: nema-session $(if $(shell which msgfmt 2>/dev/null),$(MOS))
+all: nema-session $(if $(shell command -v msgfmt 2>/dev/null),$(MOS))
 
 nema-session: $(OBJ)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
