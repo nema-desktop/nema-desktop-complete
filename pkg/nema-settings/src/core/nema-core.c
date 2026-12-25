@@ -30,6 +30,7 @@ struct _NemaCore {
     guint reload_src;
     guint last_applied;
     GHashTable *dirty;  /* slow side effects queued by writers */
+    gboolean applying_all;  /* inside nema_core_apply_all() (login) */
     ScanCache scan[3];
 };
 
@@ -368,6 +369,7 @@ static char *map_lookup(const char *map, const char *v) {
     return r;
 }
 
+gboolean nema_core_applying_all(NemaCore *core) { return core->applying_all; }
 void nema_core_mark_dirty(NemaCore *core, const char *what) { g_hash_table_add(core->dirty, g_strdup(what)); }
 
 /* run every writer of the key; slow side effects are flushed by finish() */
@@ -390,6 +392,7 @@ static void finish(NemaCore *core, gboolean allow_restart) {
 
 guint nema_core_apply_all(NemaCore *core, gboolean include_defaults) {
     guint total = 0;
+    core->applying_all = TRUE;
     for (guint i = 0; i < core->order->len; i++) {
         const NemaKeyDef *d = core->order->pdata[i];
         GVariant *v;
@@ -399,6 +402,7 @@ guint nema_core_apply_all(NemaCore *core, gboolean include_defaults) {
         g_variant_unref(v);
     }
     finish(core, FALSE);       /* at login the window manager is already running with these values */
+    core->applying_all = FALSE;
     return total;
 }
 

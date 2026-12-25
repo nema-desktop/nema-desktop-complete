@@ -250,8 +250,27 @@ static gboolean w_icewm(NemaCore *core, const char *key, const char *text) {
     return ok;
 }
 
-/* wallpaper: IceWM prefs (persistent) + a live setter if one is installed */
+/* Nema Wallpaper re-applies its own saved choice at every login, so a picture chosen here
+ * has to be saved there too, or the old one comes back after a restart. */
+static gboolean save_in_nema_wallpaper(const char *img, const char *mode, const char *col) {
+    static const char *const modes[][2] = {{"zoom", "fill"}, {"scaled", "fit"}, {"stretched", "stretch"},
+        {"centered", "center"}, {"spanned", "span"}, {"wallpaper", "tile"}};
+    const char *fm = "fill";
+    char *c[] = {"nema-wallpaper", "--color", (char *)(*col ? col : "#233448"), NULL};
+    char *s[] = {"nema-wallpaper", "--solid", strcmp(mode, "none") ? "off" : "on", NULL};
+    gboolean colored = run(c, NULL);
+    if (!strcmp(mode, "none")) return run(s, NULL) && colored;
+    if (!*img) return FALSE;              /* only the colour changed: keep the saved picture */
+    for (guint i = 0; i < G_N_ELEMENTS(modes); i++) if (!strcmp(mode, modes[i][0])) fm = modes[i][1];
+    char *a[] = {"nema-wallpaper", "--apply", (char *)img, "--mode", (char *)fm, NULL};
+    run(s, NULL);                         /* may fail if the old picture is gone: still apply */
+    return run(a, NULL);
+}
+
+/* wallpaper: IceWM prefs (persistent) + Nema Wallpaper, or another live setter */
 static gboolean w_wallpaper(NemaCore *core, const char *key, const char *text) {
+    /* At login Nema Wallpaper restores the latest choice, which may be newer than ours. */
+    if (nema_core_applying_all(core) && have_tool("nema-wallpaper")) return TRUE;
     char *img = nema_core_get_text(core, "desktop.background.image");
     char *mode = nema_core_get_text(core, "desktop.background.mode");
     char *col = nema_core_get_text(core, "desktop.background.color");
@@ -262,7 +281,8 @@ static gboolean w_wallpaper(NemaCore *core, const char *key, const char *text) {
     ok &= icewm_set("DesktopBackgroundScaled", scaled_m ? "1" : "0");
     ok &= icewm_set("DesktopBackgroundCenter", center ? "1" : "0");
     q = g_strdup_printf("\"%s\"", *col ? col : "#233448"); ok &= icewm_set("DesktopBackgroundColor", q); g_free(q);
-    if (ok && have_x()) {
+    if (ok && have_x()) live = save_in_nema_wallpaper(img, mode, col);
+    if (ok && have_x() && !live) {
         if (*img && strcmp(mode, "none")) {
             const char *fm = center ? "--bg-center" : !strcmp(mode, "stretched") ? "--bg-scale" : "--bg-fill";
             char *a1[] = {"feh", (char *)fm, img, NULL};

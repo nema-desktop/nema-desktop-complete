@@ -11,6 +11,7 @@ gboolean nema_writer_apply(NemaCore *core, const char *writer, const char *key, 
 /* Writers batch slow side effects (xrdb merge, panel reload, window manager
  * restart) by marking them; the core flushes once after a set/reset/apply. */
 void nema_core_mark_dirty(NemaCore *core, const char *what);
+gboolean nema_core_applying_all(NemaCore *core);
 void nema_writers_flush(NemaCore *core, GHashTable *dirty, gboolean allow_restart);
 
 /* helpers shared by writers and tests */

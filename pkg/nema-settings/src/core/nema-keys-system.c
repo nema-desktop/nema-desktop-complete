@@ -12,7 +12,7 @@ static const NemaTarget T_TERM[] = {{"nemaconf", "NEMA_TERMINAL", NULL}, E};
 
 const NemaKeyDef nema_keys_system[] = {
     {"system.idle.lock_seconds", NEMA_VALUE_INT, NEMA_KIND_PLAIN, "600", 0, 7200, NULL, T_LOCK},
-    {"system.idle.blank_seconds", NEMA_VALUE_INT, NEMA_KIND_PLAIN, "0", 0, 7200, NULL, T_BLANK},
+    {"system.idle.blank_seconds", NEMA_VALUE_INT, NEMA_KIND_PLAIN, "900", 0, 7200, NULL, T_BLANK},
     A("system.default.web", web, "x-scheme-handler/http;x-scheme-handler/https;text/html"),
     A("system.default.mail", mail, "x-scheme-handler/mailto"),
     A("system.default.files", files, "inode/directory"),
