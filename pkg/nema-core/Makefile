@@ -36,6 +36,7 @@ install:
 	# Shared Python helpers (translations, colours) and the Arabic strings
 	install -Dm644 data/lib/nema_i18n.py $(SHARE)/nema-desktop/lib/nema_i18n.py
 	install -Dm644 data/lib/nema_ui.py $(SHARE)/nema-desktop/lib/nema_ui.py
+	install -Dm644 data/lib/nema_distro.py $(SHARE)/nema-desktop/lib/nema_distro.py
 	install -Dm644 data/i18n/ar.tsv $(SHARE)/nema-desktop/i18n/ar.tsv
 	# IceWM theme (system-wide), including the Nema Start button
 	install -Dm644 theme/Nema/default.theme $(SHARE)/icewm/themes/Nema/default.theme

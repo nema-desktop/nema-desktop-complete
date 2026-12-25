@@ -57,21 +57,52 @@ class Extras(unittest.TestCase):
         s = load("nema-software")
         out = "extra/vlc 3.0-1 [installed]\n    Player\nextra/gimp 3.0-1\n    Editor\n"
         self.assertEqual(s.parse_search(out), [("vlc", "3.0-1", True, "Player"), ("gimp", "3.0-1", False, "Editor")])
-        self.assertEqual(s.command("install", "gtk3")[-2:], ["--", "gtk3"])
+        self.assertEqual(s.command("install", "gtk3", "pacman")[-2:], ["--", "gtk3"])
         for bad in ("-Sy", "a b", "x;rm", ""):
-            self.assertRaises(ValueError, s.command, "install", bad)
+            self.assertRaises(ValueError, s.command, "install", bad, "pacman")
         for action in ("install", "remove"):
-            argv = s.preview(action, "vlc")
+            argv = s.preview(action, "vlc", "pacman")
             self.assertEqual(argv[0], "pacman")
             self.assertIn("--print", argv)
             self.assertNotIn("--noconfirm", argv)
             self.assertEqual(argv[-2:], ["--", "vlc"])
         self.assertEqual(s.blocked("remove", ["vlc", "sudo"]), ["sudo"])
 
+    def test_debian_and_fedora(self):
+        s = load("nema-software")
+        d = s.nema_distro
+        with tempfile.NamedTemporaryFile("w+") as f:
+            for text, pm in (("ID=arch", "pacman"), ("ID=ubuntu\nID_LIKE=debian", "apt"), ("ID=fedora", "dnf"),
+                             ('ID=linuxmint\nID_LIKE="ubuntu debian"', "apt")):
+                f.seek(0)
+                f.truncate()
+                f.write(text)
+                f.flush()
+                self.assertEqual(d.manager(f.name), pm)
+        self.assertEqual([d.admin_group(p) for p in ("apt", "dnf", "pacman")], ["sudo", "wheel", "wheel"])
+        self.assertEqual(s.preview("install", "vlc", "apt"), ["apt-get", "-s", "install", "--no-remove", "--", "vlc"])
+        self.assertEqual(s.preview("remove", "vlc", "apt"), ["apt-get", "-s", "remove", "--", "vlc"])
+        plan = s.planned("Reading...\nRemv sudo [1]\nRemv vlc:amd64 [3]\nConf x\n", "apt")
+        self.assertEqual(s.blocked("remove", plan), ["sudo"])
+        self.assertNotIn("-y", s.command("remove", "vlc", "dnf"))
+
+        def run(argv):
+            if argv[0] == "dpkg-query":
+                return 0, "ii \tvlc\t3.0\tPlayer\nrc \told\t1\tGone\n", ""
+            return 0, "vlc - Player\ngimp - Editor\n", ""
+
+        self.assertEqual(s.find("installed", None, "apt", run), [("vlc", "3.0", True, "Player")])
+        self.assertEqual([p[2] for p in s.find("featured", ("vlc", "gimp"), "apt", run)], [True, False])
+        check = d.pending_updates
+        self.assertEqual(check(lambda a: (0, "Inst a [1] (2)\n", ""), "apt")[:2], (0, ["a"]))
+        self.assertEqual(check(lambda a: (0, "", ""), "apt")[0], 2)
+        self.assertEqual(check(lambda a: (100, "a.x86_64 2 updates\n", ""), "dnf")[:2], (0, ["a.x86_64"]))
+        self.assertEqual(check(lambda a: (1, "", "no network"), "dnf")[0], 1)
+
     def test_users_are_validated_and_protected(self):
         u = load("nema-users")
         users = u.parse_users("root:x:0:0::/root:/bin/bash\nsma:x:1000:1000:S M:/home/sma:/bin/bash\n"
-                              "kid:x:1001:1001::/home/kid:/bin/bash\n", "wheel:x:998:sma\n")
+                              "kid:x:1001:1001::/home/kid:/bin/bash\n", "wheel:x:998:sma\n", "wheel")
         self.assertEqual(users, [("sma", "S M", True), ("kid", "", False)])
         self.assertFalse(u.may_change(users, "sma", "kid"))
         self.assertTrue(u.may_change(users, "kid", "sma"))
