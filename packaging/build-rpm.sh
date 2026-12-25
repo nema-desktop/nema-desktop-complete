@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 out=$(mkdir -p "${1:-dist}" && cd "${1:-dist}" && pwd)
 . "$here/../nema/PKGBUILD"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-"$here/stage.sh" "$tmp/stage"
+bash "$here/stage.sh" "$tmp/stage"
 
 cat > "$tmp/nema.spec" <<SPEC
 %global debug_package %{nil}

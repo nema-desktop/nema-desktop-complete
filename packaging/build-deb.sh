@@ -9,7 +9,7 @@ ver="$pkgver-$pkgrel~$ID$VERSION_ID"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 chmod 755 "$tmp"
 root=$tmp/root
-"$here/stage.sh" "$root"
+bash "$here/stage.sh" "$root"
 
 # library dependencies are read from the built programs, so the names match this release
 mkdir -p "$tmp/debian"; printf 'Source: nema\n\nPackage: nema\nArchitecture: any\n' > "$tmp/debian/control"
