@@ -7,6 +7,11 @@ import sys
 import threading
 from datetime import datetime
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..", "data", "lib"), os.path.join(HERE, "..", "share", "nema-desktop", "lib"),
+                "/usr/share/nema-desktop/lib"]
+import nema_distro  # noqa: E402
+
 AR = os.environ.get("LANG", "").startswith("ar")
 LID = ("suspend", "lock", "ignore", "poweroff")
 PROFILES = ("power-saver", "balanced", "performance")
@@ -28,9 +33,11 @@ def lid_command(battery, mains):
     return ["pkexec", "sh", "-c", LID_SCRIPT, "sh", battery, mains]
 
 
-def terminal_command(action):
+def terminal_command(action, pm=None):
     """Commands that need to talk to the user run in a terminal that stays open."""
-    return ["xterm", "-hold", "-e"] + {"update": ["sudo", "pacman", "-Syu"], "password": ["passwd"]}[action]
+    if action == "update":
+        return nema_distro.update_command(pm)
+    return ["xterm", "-hold", "-e"] + {"password": ["passwd"]}[action]
 
 
 def parse_time(text):

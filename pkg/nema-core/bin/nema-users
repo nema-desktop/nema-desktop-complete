@@ -6,10 +6,15 @@ import subprocess
 import sys
 import threading
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..", "data", "lib"), os.path.join(HERE, "..", "share", "nema-desktop", "lib"),
+                "/usr/share/nema-desktop/lib"]
+import nema_distro  # noqa: E402
+
 AR = os.environ.get("LANG", "").startswith("ar")
 NAME = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 ADD = ('useradd -m -s /bin/bash -c "$2" -- "$1" && chpasswd || exit 1; '
-       'if [ "$3" = wheel ]; then gpasswd -a "$1" wheel; fi')
+       'if [ "$3" != - ]; then gpasswd -a "$1" "$3"; fi')
 
 
 def t(ar, en):
@@ -27,12 +32,13 @@ def check(name, password=None, full=""):
     return None
 
 
-def parse_users(passwd, group):
+def parse_users(passwd, group, admin_group=None):
     """[(name, full name, is administrator)] for the accounts of people."""
+    admin_group = admin_group or nema_distro.admin_group()
     admins = set()
     for line in group.splitlines():
         parts = line.split(":")
-        if len(parts) == 4 and parts[0] == "wheel":
+        if len(parts) == 4 and parts[0] == admin_group:
             admins = set(filter(None, parts[3].split(",")))
     users = []
     for line in passwd.splitlines():
@@ -42,11 +48,11 @@ def parse_users(passwd, group):
     return users
 
 
-def add_command(name, password, full, admin):
+def add_command(name, password, full, admin, admin_group=None):
     error = check(name, password, full)
     if error:
         raise ValueError(error)
-    return ["pkexec", "sh", "-c", ADD, "sh", name, full, "wheel" if admin else "-"], "%s:%s\n" % (name, password)
+    return ["pkexec", "sh", "-c", ADD, "sh", name, full, (admin_group or nema_distro.admin_group()) if admin else "-"], "%s:%s\n" % (name, password)
 
 
 def may_change(users, name, me):
@@ -148,7 +154,7 @@ def main():
         is_admin = dict((u, a) for u, _f, a in users()).get(name)
         if is_admin and not may_change(users(), name, getpass.getuser()):
             return message(t("لا يمكن إلغاء صلاحيتك أو صلاحية آخر مسؤول", "You cannot demote yourself or the last administrator"))
-        run(["pkexec", "gpasswd", "-d" if is_admin else "-a", name, "wheel"])
+        run(["pkexec", "gpasswd", "-d" if is_admin else "-a", name, nema_distro.admin_group()])
 
     def remove():
         name = selected()

@@ -5,15 +5,25 @@ import subprocess
 import sys
 import time
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..", "data", "lib"), os.path.join(HERE, "..", "share", "nema-desktop", "lib"),
+                "/usr/share/nema-desktop/lib"]
+import nema_distro  # noqa: E402
+
 AR = os.environ.get("LANG", "").startswith("ar")
 
 
-def pending():
+def run(argv):
     try:
-        r = subprocess.run(["checkupdates"], capture_output=True, text=True, timeout=300)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    return r.stdout.splitlines() if r.returncode == 0 else []
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=300, env=dict(os.environ, LC_ALL="C"))
+        return r.returncode, r.stdout, r.stderr
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 127, "", str(exc)
+
+
+def pending():
+    code, lines, _err = nema_distro.pending_updates(run)
+    return lines if code == 0 else []
 
 
 def notice(updates, seen):
