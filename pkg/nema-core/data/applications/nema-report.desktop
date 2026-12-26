@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Report a Problem
+Name[ar]=الإبلاغ عن مشكلة
+Comment=Save the system check and the logs in one file
+Comment[ar]=حفظ فحص النظام والسجلات في ملف واحد
+Exec=nema-report --gui
+TryExec=nema-report
+Icon=dialog-warning
+Terminal=false
+Categories=System;

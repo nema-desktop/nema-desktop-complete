@@ -97,7 +97,9 @@ def inhibited(out=output):
         return False
     if "_NET_WM_STATE_FULLSCREEN" in out(["xprop", "-id", words[-1], "_NET_WM_STATE"]):
         return True
-    return playing_video(words[-1], out)
+    # A browser asks the ScreenSaver service to wait while a video plays, not for music: when the
+    # service is there, its sound alone says nothing. Players do not all ask, so sound counts.
+    return playing_video(words[-1], out, PLAYERS if "false" in reply else PLAYERS + BROWSERS)
 
 
 def stop_x_timers():
@@ -107,14 +109,14 @@ def stop_x_timers():
         output(argv)
 
 
-VIDEO_APPS = ("mpv", "vlc", "celluloid", "totem", "smplayer", "firefox", "chromium",
-              "google-chrome", "brave")
+PLAYERS = ("mpv", "vlc", "celluloid", "totem", "smplayer")
+BROWSERS = ("firefox", "chromium", "google-chrome", "brave")
 
 
-def playing_video(window, out=output):
+def playing_video(window, out=output, apps=PLAYERS + BROWSERS):
     """A video player or browser is in front and sound is playing (also when not full screen)."""
     cls = out(["xprop", "-id", window, "WM_CLASS"]).lower()
-    if not any(app in cls for app in VIDEO_APPS):
+    if not any(app in cls for app in apps):
         return False
     return "Corked: no" in out(["env", "LC_ALL=C", "pactl", "list", "sink-inputs"])
 

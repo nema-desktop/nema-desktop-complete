@@ -62,9 +62,7 @@ def command(action, name=None, pm=None):
         flags = {"install": ["install", "--no-remove"], "remove": ["remove"]}[action]
         return ["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", *flags, "-y", "--", name]
     if pm == "dnf":
-        # dnf cannot list its plan without root: it shows it in a terminal and asks there
-        verb = {"install": "install", "remove": "remove"}[action]
-        return ["xterm", "-hold", "-e", "sudo", "dnf", verb, "--", name]
+        return ["pkexec", "dnf", action, "-y", "--", name]
     flags = {"install": ["-S", "--needed"], "remove": ["-Rs"]}[action]
     return ["pkexec", "pacman", *flags, "--noconfirm", "--", name]
 
@@ -73,6 +71,9 @@ def preview(action, name, pm=None):
     """The same operation, only listing the packages it would touch (no root, no change)."""
     pm = pm or nema_distro.manager()
     argv = command(action, name, pm)
+    if pm == "dnf":
+        # dnf only resolves as root; --assumeno prints the plan and changes nothing
+        return ["pkexec", "dnf", action, "--assumeno", "--", name]
     if pm == "apt":
         return ["apt-get", "-s", *argv[argv.index("apt-get") + 1:-3], "--", name]
     argv = argv[1:]
@@ -82,6 +83,9 @@ def preview(action, name, pm=None):
 
 def planned(text, pm):
     """The package names in the output of preview()."""
+    if pm == "dnf":
+        # the rows of dnf's table: " name  arch  version  repository  size"
+        return re.findall(r"^ +([A-Za-z0-9@._+-]+) +(?:x86_64|aarch64|i686|noarch) +\S+", text, re.M)
     if pm != "apt":
         return text.split()
     return [w[1].split(":")[0] for w in map(str.split, text.splitlines()) if w[:1] in (["Inst"], ["Remv"])]
@@ -217,22 +221,16 @@ def main():
     def change(action, name):
         if state["busy"]:
             return
-        if pm == "dnf":
-            if blocked(action, [name]):
-                status.set_text(t("لا يمكن حذف مكونات أساسية: ", "Essential parts cannot be removed: ") + name)
-                return
-            try:
-                subprocess.Popen(command(action, name, pm), start_new_session=True)
-                status.set_text(t("أكمل العملية في نافذة الطرفية", "Finish in the terminal window"))
-            except (OSError, ValueError) as exc:
-                status.set_text(str(exc))
-            return
         state["busy"] = True
         status.set_text(t("جارٍ الفحص…", "Checking…"))
 
         def done(result):
             code, out, err = result
             names = planned(out, pm)
+            if pm == "dnf" and name in names:
+                code = 0            # --assumeno always ends with status 1
+            elif pm == "dnf":
+                code, err = 1, err or out[-300:]    # plan not understood: do nothing
             if code or blocked(action, names):
                 state["busy"] = False
                 status.set_text(err or t("لا يمكن حذف مكونات أساسية: ", "Essential parts cannot be removed: ")

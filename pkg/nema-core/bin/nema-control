@@ -185,17 +185,6 @@ def main():
 
     add("", button(t("تغيير الوقت", "Change time"), change_time))
 
-    def report():
-        try:
-            done = subprocess.run(["nema-report"], capture_output=True, text=True, timeout=90, check=True)
-        except (OSError, subprocess.SubprocessError) as exc:
-            error(str(exc))
-            return
-        error(t("اتحفظ التقرير هنا. راجعه قبل ما تبعته:\n", "The report was saved here. Read it before sending it:\n")
-              + done.stdout.strip())
-
-    add("", button(t("تقرير للإبلاغ عن مشكلة", "Report a problem"), report))
-
     if shutil.which("xterm"):
         for ar, en, action in (("تحديث النظام", "Update the system", "update"),
                                ("تغيير كلمة السر", "Change password", "password")):

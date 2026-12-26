@@ -84,7 +84,9 @@ class Extras(unittest.TestCase):
         self.assertEqual(s.preview("remove", "vlc", "apt"), ["apt-get", "-s", "remove", "--", "vlc"])
         plan = s.planned("Reading...\nRemv sudo [1]\nRemv vlc:amd64 [3]\nConf x\n", "apt")
         self.assertEqual(s.blocked("remove", plan), ["sudo"])
-        self.assertNotIn("-y", s.command("remove", "vlc", "dnf"))
+        table = "Removing:\n vlc   x86_64  3.0-1.fc45  fedora  1 MiB\n sudo  x86_64  1.9  fedora  5 MiB\n"
+        self.assertEqual(s.planned(table, "dnf"), ["vlc", "sudo"])
+        self.assertIn("--assumeno", s.preview("remove", "vlc", "dnf"))
 
         def run(argv):
             if argv[0] == "dpkg-query":
@@ -98,6 +100,24 @@ class Extras(unittest.TestCase):
         self.assertEqual(check(lambda a: (0, "", ""), "apt")[0], 2)
         self.assertEqual(check(lambda a: (100, "a.x86_64 2 updates\n", ""), "dnf")[:2], (0, ["a.x86_64"]))
         self.assertEqual(check(lambda a: (1, "", "no network"), "dnf")[0], 1)
+
+    def test_music_in_a_browser_does_not_hold_the_lock(self):
+        idle = load("nema-idle")
+
+        def session(app, service):
+            def out(argv):
+                if argv[0] == "gdbus":
+                    return service
+                if "-root" in argv:
+                    return "_NET_ACTIVE_WINDOW(WINDOW): window id # 0x1a"
+                if "WM_CLASS" in argv:
+                    return 'WM_CLASS(STRING) = "x", "%s"' % app
+                return "Corked: no" if "pactl" in argv else ""
+            return out
+
+        self.assertFalse(idle.inhibited(session("firefox", "(false,)")))
+        self.assertTrue(idle.inhibited(session("firefox", "")))
+        self.assertTrue(idle.inhibited(session("mpv", "(false,)")))
 
     def test_users_are_validated_and_protected(self):
         u = load("nema-users")

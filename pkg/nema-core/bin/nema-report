@@ -2,6 +2,19 @@
 # nema-report: collect what is needed to report a problem into one text file; print its path.
 # Nothing is sent anywhere. The home folder and the user name are replaced before saving.
 set -u
+if [ "${1:-}" = "--gui" ]; then
+    saved=$("$0") || exit 1
+    msg="The report was saved here. Read it before sending it.
+اتحفظ التقرير هنا. راجعه قبل ما تبعته.
+
+$saved"
+    if command -v xmessage >/dev/null 2>&1; then
+        printf '%s\n' "$msg" | xmessage -center -file -
+    else
+        notify-send -a Nema "Nema" "$msg"
+    fi
+    exit 0
+fi
 file="$HOME/nema-report-$(date +%Y%m%d-%H%M%S).txt"
 cache="${NEMA_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nema}"
 user=$(id -un)

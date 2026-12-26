@@ -18,6 +18,7 @@ menu "Helwan Tools" applications-system {
 menu "Nema" preferences-desktop {
     prog "Take Screenshot" camera-photo nema-screenshot full
     prog "System Check" system-run nema-doctor --gui
+    prog "Report a Problem" dialog-warning nema-report --gui
     separator
     prog "Open Settings Folder" folder nema-open files ~/.config/nema
     prog "Restart Nema Shell" view-refresh icewm --restart
