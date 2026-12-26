@@ -57,6 +57,10 @@ umask 077
             "$cache"/*.log "$HOME"/.xsession-errors 2>/dev/null | tail -n 80
     )
     if [ -n "$errors" ]; then printf '%s\n' "$errors"; else echo "no errors found in the logs"; fi
+    echo; echo "== programs that stopped"
+    # searched in the whole log: the last lines alone miss what happened at login
+    grep -E 'giving up on|exited \(|skipped .*not found' "$cache/apps.log" 2>/dev/null | tail -n 40
+    grep -A15 'Traceback' "$cache/apps.log" 2>/dev/null | tail -n 60
     echo; echo "== nema-doctor"
     nema-doctor 2>&1
     echo; echo "== screen"

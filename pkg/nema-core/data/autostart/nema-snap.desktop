@@ -10,3 +10,5 @@ X-Nema-Priority=50
 X-Nema-Phase=2
 X-Nema-Restart=true
 Comment=Drag a window to a screen edge or corner to snap it, like Windows
+Hidden=true
+# nema-snap is a one-shot command for the keyboard shortcuts; the drag daemon is nema-edge-snap
