@@ -1,0 +1,127 @@
+name: Nema multi-distro graphical smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (empty = latest)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [arch, debian, ubuntu, fedora]
+    env:
+      DISTRO: ${{ matrix.distro }}
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          case "$DISTRO" in
+            arch) pattern='*.pkg.tar.zst' ;;
+            debian) pattern='*debian13*amd64.deb' ;;
+            ubuntu) pattern='*ubuntu24.04*amd64.deb' ;;
+            fedora) pattern='*fc45*x86_64.rpm' ;;
+          esac
+          args=(); if [ -n "$TAG" ]; then args+=("$TAG"); fi
+          gh release download "${args[@]}" -R "$GITHUB_REPOSITORY" -p "$pattern" -D out
+          test "$(find out -maxdepth 1 -type f | wc -l)" -eq 1
+      - name: Boot cloud VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils
+          case "$DISTRO" in
+            arch) url=https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2 ;;
+            debian) url=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 ;;
+            ubuntu) url=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img ;;
+            fedora)
+              base=https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images
+              name=$(curl -fsSL "$base/" | grep -oE 'Fedora-Cloud-Base-Generic-45[^"<> /]*x86_64\.qcow2' | sort -Vu | tail -1)
+              test -n "$name"; url="$base/$name" ;;
+          esac
+          curl -fL --retry 3 "$url" -o base.img
+          qemu-img create -f qcow2 -F "$(qemu-img info --output=json base.img | python3 -c 'import json,sys; print(json.load(sys.stdin)["format"])')" -b "$PWD/base.img" vm.qcow2 30G
+          ssh-keygen -t ed25519 -N '' -f "$HOME/vmkey"
+          printf '#cloud-config\nusers:\n  - name: tester\n    sudo: ALL=(ALL) NOPASSWD:ALL\n    shell: /bin/bash\n    ssh_authorized_keys:\n      - %s\n' "$(cat "$HOME/vmkey.pub")" > user-data
+          printf 'instance-id: nema-%s\nlocal-hostname: nema-test\n' "$DISTRO" > meta-data
+          cloud-localds seed.img user-data meta-data
+          accel=tcg; if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm; fi
+          qemu-system-x86_64 -accel "$accel" -m 4096 -smp 2 -drive file=vm.qcow2,format=qcow2,if=virtio -drive file=seed.img,format=raw,if=virtio -netdev user,id=n,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=n -display none -serial file:out/boot.log -daemonize -pidfile vm.pid
+          for i in $(seq 1 180); do
+            if ssh -i "$HOME/vmkey" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 tester@127.0.0.1 true 2>/dev/null; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Install and test in virtual graphical session
+        shell: bash
+        run: |
+          set -euo pipefail
+          opts=(-i "$HOME/vmkey" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+          # Transfer exactly the one matching release asset.
+          scp "${opts[@]}" -P 2222 "$(find out -maxdepth 1 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.zst' \) | head -1)" tester@127.0.0.1:/tmp/
+          cat > /tmp/test.sh <<'SCRIPT'
+          #!/bin/bash
+          set -euo pipefail
+          distro="$1"
+          sudo cloud-init status --wait || true
+          case "$distro" in
+            ubuntu|debian)
+              sudo apt-get update
+              sudo apt-get install -y xvfb xauth dbus-x11 icewm x11-utils x11-apps
+              sudo apt-get install -y /tmp/*.deb ;;
+            arch)
+              sudo pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth dbus icewm xorg-xwininfo xorg-xwd
+              sudo pacman -U --noconfirm /tmp/*.pkg.tar.zst ;;
+            fedora)
+              sudo dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-x11 icewm xwininfo xwd
+              sudo dnf install -y /tmp/*.rpm ;;
+          esac
+          mkdir -p "$HOME/results"
+          for cmd in nema-session nema-panel nema-start nema-files nema-settings; do
+            command -v "$cmd" || { echo "Missing $cmd"; exit 1; }
+          done
+          cat > "$HOME/gui.sh" <<'GUI'
+          #!/bin/bash
+          set -u
+          icewm > "$HOME/results/icewm.log" 2>&1 &
+          sleep 3
+          for cmd in nema-panel nema-start nema-files nema-settings; do
+            "$cmd" > "$HOME/results/$cmd.log" 2>&1 &
+            pid=$!
+            sleep 4
+            if kill -0 "$pid" 2>/dev/null; then echo "PASS $cmd process alive"; else echo "WARN $cmd exited"; fi
+            xwininfo -root -tree >> "$HOME/results/windows.log" 2>&1 || true
+          done
+          xwd -root -silent -out "$HOME/results/screen.xwd" || true
+          GUI
+          timeout 90 xvfb-run -a dbus-run-session -- bash "$HOME/gui.sh"
+          SCRIPT
+          scp "${opts[@]}" -P 2222 /tmp/test.sh tester@127.0.0.1:/tmp/test.sh
+          ssh "${opts[@]}" -p 2222 tester@127.0.0.1 "bash /tmp/test.sh '$DISTRO'" 2>&1 | tee out/test.log
+      - name: Collect results and stop VM
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ -f vm.pid ]; then
+            scp -i "$HOME/vmkey" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r tester@127.0.0.1:results out/ || true
+            kill "$(cat vm.pid)" || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nema-${{ matrix.distro }}-gui
+          path: |
+            out/*.log
+            out/results/
