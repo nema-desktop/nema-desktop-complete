@@ -3,7 +3,7 @@
 PREFIX  ?= /usr
 DESTDIR ?=
 
-BINS     = nema-launch nema-power nema-volume nema-screenshot nema-reset nema-doctor nema-kbd nema-open nema-autostart \
+BINS     = nema-launch nema-power nema-volume nema-screenshot nema-reset nema-doctor nema-kbd nema-open nema-autostart nema-report \
            nema-polkit-agent nema-notifyd nema-picom nema-wallpaper-default nema-hide-wm-sessions \
            nema-power-dialog nema-idle nema-osd nema-brightness nema-media nema-battery nema-snap \
            nema-theme nema-fix nema-t nema-admin nema-edge-snap nema-taskmgr nema-lock nema-clipboard nema-welcome nema-control nema-users nema-software nema-updates nema-a11y nema-auth nema-appmenu nema-display nema-automount nema-network

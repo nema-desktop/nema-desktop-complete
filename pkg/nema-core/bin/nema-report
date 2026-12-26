@@ -1,0 +1,23 @@
+#!/bin/sh
+# nema-report: collect what is needed to report a problem into one text file; print its path.
+# Nothing is sent anywhere. The home folder and the user name are replaced before saving.
+set -u
+file="$HOME/nema-report-$(date +%Y%m%d-%H%M%S).txt"
+cache="${NEMA_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nema}"
+user=$(id -un)
+umask 077
+{
+    echo "== system"
+    grep -E '^(PRETTY_NAME|ID)=' /etc/os-release 2>/dev/null
+    uname -srm
+    echo; echo "== nema-doctor"
+    nema-doctor 2>&1
+    echo; echo "== screen"
+    xset q 2>&1 | grep -A8 -E 'Screen Saver|DPMS'
+    for log in "$cache"/*.log; do
+        [ -r "$log" ] || continue
+        echo; echo "== ${log##*/}"
+        tail -n 40 "$log"
+    done
+} 2>&1 | sed -e "s|$HOME|~|g" -e "s|\b$user\b|USER|g" > "$file"
+echo "$file"

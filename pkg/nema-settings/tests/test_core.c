@@ -103,7 +103,8 @@ static void test_wallpaper(void) {
     SET(c, "desktop.background.mode", "centered");
     has("icewm/preferences", "DesktopBackgroundCenter=1"); has("icewm/preferences", "DesktopBackgroundScaled=0");
     has("icewm/preferences", img);
-    has("stub.log", "feh --bg-center");                         /* live setter ran */
+    has("stub.log", "nema-wallpaper --apply");                  /* saved for the next login */
+    has("stub.log", "--mode center");
     SET(c, "desktop.background.color", "#112233"); has("icewm/preferences", "DesktopBackgroundColor=\"#112233\"");
     REJECT(c, "desktop.background.image", "/does/not/exist.png");
     g_free(img); nema_core_free(c);
@@ -308,7 +309,7 @@ int main(int argc, char **argv) {
     /* stub tools: every call is logged to $TMP/stub.log; xinput pretends to have two devices */
     stub = g_build_filename(tmp, "bin", NULL); g_mkdir_with_parents(stub, 0755);
     {
-        const char *tools[] = {"feh", "xrdb", "nema-panel", "xinput", "xsetroot", "xrandr", "pactl", "nema-theme", "icewm", "kitty", "xterm", "mytermx", "redshift", "xset", "setxkbmap", "fc-cache", NULL};
+        const char *tools[] = {"feh", "xrdb", "nema-panel", "xinput", "xsetroot", "xrandr", "pactl", "nema-theme", "icewm", "kitty", "xterm", "mytermx", "redshift", "xset", "setxkbmap", "fc-cache", "nema-wallpaper", NULL};
         for (int i = 0; tools[i]; i++) {
             char *p = g_build_filename(stub, tools[i], NULL);
             char *body = !strcmp(tools[i], "xinput")
