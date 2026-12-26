@@ -8,7 +8,7 @@
 #
 pkgname=nema
 pkgver=0.0.1beta1
-pkgrel=2
+pkgrel=5
 options=('!debug')
 pkgdesc="Nema Desktop Environment: IceWM-based desktop with its own panel, start menu, files, settings and session tools"
 arch=('x86_64')
