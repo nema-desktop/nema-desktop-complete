@@ -956,3 +956,6 @@ msgstr "اختيار صورة…"
 
 msgid "Accessibility"
 msgstr "إمكانية الوصول"
+
+msgid "Report a problem"
+msgstr "الإبلاغ عن مشكلة"

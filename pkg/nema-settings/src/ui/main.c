@@ -113,6 +113,17 @@ static gboolean take_shot(gpointer path) {
     return G_SOURCE_REMOVE;
 }
 
+static void on_report_clicked(GtkButton *b, gpointer d) {
+    GError *err = NULL;
+    if (!g_spawn_command_line_async("nema-report --gui", &err)) {
+        GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(gtk_widget_get_toplevel(GTK_WIDGET(b))), GTK_DIALOG_MODAL,
+                                              GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", err->message);
+        gtk_dialog_run(GTK_DIALOG(m));
+        gtk_widget_destroy(m);
+        g_error_free(err);
+    }
+}
+
 static void activate(GApplication *app, gpointer d) {
     GtkWidget *win, *hb, *outer, *main_box, *sw, *overlay, *search_btn;
     GtkCssProvider *css = gtk_css_provider_new();
@@ -158,7 +169,20 @@ static void activate(GApplication *app, gpointer d) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_widget_set_size_request(sw, 220, -1);
     gtk_container_add(GTK_CONTAINER(sw), g_sidebar);
-    gtk_box_pack_start(GTK_BOX(main_box), sw, FALSE, FALSE, 0);
+    {
+        /* under the list, outside its scrolling: visible on every page */
+        GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        GtkWidget *report = gtk_button_new_with_label(_("Report a problem"));
+        gtk_button_set_image(GTK_BUTTON(report), gtk_image_new_from_icon_name("dialog-warning-symbolic", GTK_ICON_SIZE_BUTTON));
+        gtk_button_set_always_show_image(GTK_BUTTON(report), TRUE);
+        gtk_style_context_add_class(gtk_widget_get_style_context(report), "suggested-action");
+        gtk_widget_set_margin_top(report, 10); gtk_widget_set_margin_bottom(report, 10);
+        gtk_widget_set_margin_start(report, 10); gtk_widget_set_margin_end(report, 10);
+        g_signal_connect(report, "clicked", G_CALLBACK(on_report_clicked), NULL);
+        gtk_box_pack_start(GTK_BOX(side), sw, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(side), report, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(main_box), side, FALSE, FALSE, 0);
+    }
     gtk_box_pack_start(GTK_BOX(main_box), gtk_separator_new(GTK_ORIENTATION_VERTICAL), FALSE, FALSE, 0);
 
     g_stack = gtk_stack_new();

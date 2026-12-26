@@ -18,7 +18,7 @@ libs=$(cd "$tmp" && dpkg-shlibdeps -O "${elf[@]}" | sed -n 's/^shlibs:Depends=//
 
 deps="icewm, picom, dunst, lxpolkit, gnome-keyring, dbus-x11, librsvg2-common, gvfs, udisks2, shared-mime-info, \
 python3, python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, x11-xkb-utils, xkb-data, x11-utils, \
-x11-xserver-utils, xdotool, pulseaudio-utils, i3lock, scrot, libnotify-bin, xdg-user-dirs, xterm, pkexec, sudo"
+x11-xserver-utils, xdotool, pulseaudio-utils, i3lock, scrot, libnotify-bin, xdg-user-dirs, xdg-utils, xterm, pkexec, sudo"
 extra="xcape, pipewire-pulse, wireplumber, volumeicon-alsa, network-manager-gnome, bluez, blueman, \
 xdg-desktop-portal-gtk, fonts-dejavu, webp-pixbuf-loader, geany, imv, zathura, mpv, cups, \
 system-config-printer, power-profiles-daemon"

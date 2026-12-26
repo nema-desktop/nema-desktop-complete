@@ -5,7 +5,7 @@
 ### Added
 - Signed update repositories for apt, dnf and pacman (see REPOSITORY.md).
 - Debian, Ubuntu and Fedora support in the software manager, updates and user accounts.
-- "Report a Problem" in the Nema menu and in Nema Start (`nema-report`).
+- "Report a problem" button in Settings, also in the menus (`nema-report`): saves a report and opens the issues page.
 - Start-up test with a screenshot for the Debian, Ubuntu and Fedora packages.
 
 ### Fixed

@@ -2,18 +2,33 @@
 # nema-report: collect what is needed to report a problem into one text file; print its path.
 # Nothing is sent anywhere. The home folder and the user name are replaced before saving.
 set -u
+ISSUES="https://github.com/nema-desktop/nema-desktop-complete/issues/new"
 if [ "${1:-}" = "--gui" ]; then
     saved=$("$0") || exit 1
-    msg="The report was saved here. Read it before sending it.
-اتحفظ التقرير هنا. راجعه قبل ما تبعته.
+    # a GTK window: xmessage cannot draw Arabic
+    exec python3 - "$saved" "$ISSUES" <<'PY'
+import subprocess
+import sys
 
-$saved"
-    if command -v xmessage >/dev/null 2>&1; then
-        printf '%s\n' "$msg" | xmessage -center -file -
-    else
-        notify-send -a Nema "Nema" "$msg"
-    fi
-    exit 0
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk  # noqa: E402
+
+saved, url = sys.argv[1:3]
+d = Gtk.MessageDialog(message_type=Gtk.MessageType.INFO, text="التقرير جاهز — Your report is ready")
+d.format_secondary_text(
+    "١. دوس «فتح صفحة الإبلاغ».\n٢. اكتب المشكلة واسحب الملف ده في الصفحة.\n"
+    "Open the page, describe the problem and drag this file into it:\n\n" + saved +
+    "\n\nمحتاج حساب GitHub. مفيش حاجة بتتبعت لوحدها.\n" + url)
+for label in d.get_message_area().get_children():
+    label.set_selectable(True)
+d.add_button("إغلاق", Gtk.ResponseType.CLOSE)
+d.add_button("فتح صفحة الإبلاغ", Gtk.ResponseType.OK)
+d.set_title("Nema")
+if d.run() == Gtk.ResponseType.OK:
+    subprocess.Popen(["xdg-open", url], start_new_session=True)
+d.destroy()
+PY
 fi
 file="$HOME/nema-report-$(date +%Y%m%d-%H%M%S).txt"
 cache="${NEMA_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nema}"
