@@ -16,7 +16,7 @@ kind="${1:-}"
 
 case "$kind" in
     files)     command -v nema-files >/dev/null 2>&1 && exec nema-files "$@" ;;
-    terminal)  for p in $NEMA_TERMINAL hel-terminal xterm; do
+    terminal)  for p in $NEMA_TERMINAL hel-terminal helwan-terminal xterm; do
                    command -v "$p" >/dev/null 2>&1 && exec "$p" "$@"; done ;;
     editor)    for p in $NEMA_EDITOR; do
                    command -v "$p" >/dev/null 2>&1 && exec "$p" "$@"; done ;;

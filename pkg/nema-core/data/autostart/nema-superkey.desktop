@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Super key opens the menu
-Exec=xcape -f -e "Super_L=Control_L|Escape"
+# xcape 1.2 has no -f; -d keeps it in the foreground but prints every key press, so discard the output
+Exec=sh -c "exec xcape -d -e 'Super_L=Control_L|Escape' >/dev/null"
 TryExec=xcape
 OnlyShowIn=Nema;
 NoDisplay=true

@@ -8,7 +8,7 @@ url="https://github.com/nema-desktop"
 license=('GPL3')
 depends=(
     # Window manager and Helwan applications
-    'icewm' 'nema-files' 'hel-terminal' 'hel-compress' 'hpi'
+    'icewm' 'nema-files' 'hel-terminal' 'wmctrl' 'hel-compress' 'hpi'
     # Session services
     'picom' 'dunst' 'network-manager-applet' 'volumeicon'
     'polkit' 'polkit-gnome' 'dbus' 'glib2' 'procps-ng'

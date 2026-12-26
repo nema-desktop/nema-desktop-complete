@@ -50,7 +50,7 @@ AGENT_NAMES = {
 # Only Nema's own programs (and plain xterm) are used by default. A program of another desktop is
 # used only when the user names it: NEMA_TERMINAL, NEMA_EDITOR in nema.conf. The file manager is Nema Files.
 FILE_MANAGERS = ("nema-files",)
-TERMINALS = ("hel-terminal", "xterm")
+TERMINALS = ("hel-terminal", "helwan-terminal", "xterm")
 EDITORS = ()
 LANG_VARS = ("LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "NEMA_LANG")
 
