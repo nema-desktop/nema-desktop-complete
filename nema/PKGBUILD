@@ -8,7 +8,8 @@
 #
 pkgname=nema
 pkgver=0.0.1beta1
-pkgrel=5
+pkgrel=6
+# epoch=1   # uncomment only if 2.0.0 was ever given to users
 options=('!debug')
 pkgdesc="Nema Desktop Environment: IceWM-based desktop with its own panel, start menu, files, settings and session tools"
 arch=('x86_64')
@@ -26,6 +27,8 @@ depends=(
     'python' 'python-gobject' 'python-cairo'
     # X tools used by the Nema scripts
     'xorg-setxkbmap' 'xkeyboard-config' 'xorg-xprop' 'xorg-xrandr' 'xorg-xrdb' 'xorg-xset' 'xorg-xsetroot' 'xdotool'
+    # touchpad/mouse settings, night light, copying screenshots
+    'xorg-xinput' 'redshift' 'xclip'
     # sound, network, lock, screenshots, notifications
     'libpulse' 'pipewire' 'pipewire-pulse' 'wireplumber' 'volumeicon'
     'networkmanager' 'network-manager-applet' 'nm-connection-editor' 'bluez' 'blueman' 'i3lock' 'scrot' 'libnotify'
@@ -48,6 +51,9 @@ optdepends=(
     'gvfs-mtp: Android phones in the file manager'
     'gvfs-smb: Windows shares in the file manager'
     'elogind: session and power backend on systems without systemd'
+    'orca: screen reader'
+    'onboard: on-screen keyboard'
+    'fcitx5: input methods'
 )
 # The desktop used to be several packages; this one replaces them all.
 _parts=(nema-desktop nema-panel nema-start nema-files nema-wallpaper nema-settings nema-session)
