@@ -1,6 +1,0 @@
-#!/bin/sh
-# nema-record: start the screen recorder (hsr).
-command -v hsr >/dev/null 2>&1 && exec hsr "$@"
-notify-send "nema-record" "hsr is not installed" 2>/dev/null
-echo "nema-record: hsr is not installed" >&2
-exit 127
