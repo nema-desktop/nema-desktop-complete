@@ -33,6 +33,7 @@ void config_defaults(Config *c)
     str_copy(c->start_cmd, sizeof c->start_cmd, "nema-start");
     str_copy(c->start_label, sizeof c->start_label, "Nema");
     str_copy(c->session_cmd, sizeof c->session_cmd, "nema-session -y logout");
+    c->window_previews = true;
     c->confirm_power = true;
     c->lock_on_suspend = true;
     c->power_button = true;
@@ -142,6 +143,7 @@ int config_load(Config *c)
             else if (!strcasecmp(val, "bottom")) c->position = 1;
             else ok = false;
         } else if (!strcmp(key, "height")) ok = parse_int(val, 24, 120, &c->height);
+        else if (!strcmp(key, "window_previews")) ok = parse_bool(val, &c->window_previews);
         else if (!strcmp(key, "autohide")) ok = parse_bool(val, &c->autohide);
         else if (!strcmp(key, "group_windows")) ok = parse_bool(val, &c->group_windows);
         else if (!strcmp(key, "direction")) {

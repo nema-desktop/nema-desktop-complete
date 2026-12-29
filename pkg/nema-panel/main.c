@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #endif
 #include "nema.h"
+#include "preview.h"
 
 #include <X11/XKBlib.h>
 #include <X11/Xatom.h>
@@ -3608,6 +3609,7 @@ static void panel_press(Panel *p, XButtonEvent *e)
         break;
     case R_VOL:
         if (b == 1) volume_open(p, r);
+        else if (b == 2) mic_toggle_mute();
         else if (b == 3) vol_toggle_mute();
         else if (b == 4) vol_adjust(cfg.volume_step);
         else if (b == 5) vol_adjust(-cfg.volume_step);
@@ -3845,6 +3847,49 @@ static void on_client_property(Window w, Atom a)
     mark_dirty();
 }
 
+/* ---- window thumbnails on hover ---- */
+
+static int pv_tid;
+static Window pv_target;
+static int pv_cx, pv_edge;
+
+static void preview_text(cairo_t *cr, const char *s, double x, double cy, double maxw)
+{
+    text_draw(cr, s, x, cy, maxw, PX(12), false, th.fg, 1.0, 0);
+}
+
+static void preview_cancel(void)
+{
+    if (pv_tid) { timer_cancel(pv_tid); pv_tid = 0; }
+    pv_target = None;
+    preview_hide();
+}
+
+static void preview_fire(void *ud)
+{
+    (void)ud;
+    pv_tid = 0;
+    if (popup_is_open()) return;
+    for (int i = 0; i < nclients; i++)
+        if (clients[i].w == pv_target) {
+            PreviewLook look = { g_scale, th.bg, preview_text };
+            preview_show(dpy, pv_target, pv_cx, pv_edge, cfg.position == 1, &look, clients[i].title);
+            return;
+        }
+}
+
+static void preview_hover(Panel *p, int ri)
+{
+    Window w = ri >= 0 && p->reg[ri].kind == R_TASK ? p->reg[ri].win : None;
+    if (w == pv_target) return;
+    preview_cancel();
+    if (w == None || !cfg.window_previews || popup_is_open()) return;
+    pv_target = w;
+    pv_cx = p->wx + p->reg[ri].x + p->reg[ri].w / 2;
+    pv_edge = cfg.position == 1 ? p->wy : p->wy + p->h;
+    pv_tid = timer_add(450, preview_fire, NULL);
+}
+
 static void handle_event(XEvent *ev)
 {
     switch (ev->type) {
@@ -3853,6 +3898,7 @@ static void handle_event(XEvent *ev)
         break;
     case ButtonPress: {
         Window w = ev->xbutton.window;
+        preview_cancel();
         if (tray_find(w) >= 0) { tray_forward_button(&ev->xbutton, ButtonPress); break; }
         if (toast.win && w == toast.win) { toast_hide(); break; }
         Panel *p = panel_by_window(w);
@@ -3894,6 +3940,7 @@ static void handle_event(XEvent *ev)
         if (p) {
             int ri = region_at(p, ev->xmotion.x, ev->xmotion.y);
             if (ri != p->hover) { p->hover = ri; mark_dirty(); }
+            preview_hover(p, ri);
         }
         break;
     }
@@ -3905,6 +3952,7 @@ static void handle_event(XEvent *ev)
     case LeaveNotify: {
         Panel *p = panel_by_window(ev->xcrossing.window);
         if (p) {
+            preview_cancel();
             if (p->hover != -1) { p->hover = -1; mark_dirty(); }
             if (cfg.autohide && ev->xcrossing.detail != NotifyInferior && !p->hide_tid && !popup_is_open())
                 p->hide_tid = timer_add(700, autohide_check, p);
@@ -4086,6 +4134,24 @@ static void ipc_command(char *line, char *reply, size_t n)
         int w = atoi(arg);
         if (w >= 1 && (unsigned long)w <= ndesktops) { act_switch_desktop((unsigned long)w - 1); snprintf(reply, n, "ok\n"); }
         else snprintf(reply, n, "error: workspace out of range (1-%lu)\n", ndesktops);
+    } else if (!strcmp(line, "regions")) {     /* one "name x y w h" line per panel button */
+        static const struct { RKind k; const char *name; } names[] = {
+            { R_START, "start" }, { R_KBD, "kbd" }, { R_VOL, "vol" }, { R_POWER, "power" }, { R_CLOCK, "clock" }, { R_NOTIF, "notif" } };
+        size_t o = 0;
+        reply[0] = 0;
+        for (int i = 0; npanels > 0 && i < panels[0].nreg; i++)
+            for (int j = 0; j < COUNT(names); j++)
+                if (panels[0].reg[i].kind == names[j].k && o < n)
+                    o += (size_t)snprintf(reply + o, n - o, "%s %d %d %d %d\n", names[j].name,
+                                          panels[0].wx + panels[0].reg[i].x, panels[0].wy + panels[0].reg[i].y,
+                                          panels[0].reg[i].w, panels[0].reg[i].h);
+    } else if (!strcmp(line, "popup")) {
+        static const char *kinds[] = { "none", "menu", "calendar", "volume", "notifs", "kbd" };
+        if (pop.kind == PK_NONE) snprintf(reply, n, "closed\n");
+        else snprintf(reply, n, "open %s %d %d %d %d scale=%.2f\n", kinds[pop.kind], pop.x, pop.y, pop.w, pop.h, g_scale);
+    } else if (!strcmp(line, "kbd")) {          /* "kbd" shows the layout, "kbd N" selects one */
+        if (*arg) kbd_set(atoi(arg));
+        snprintf(reply, n, "group=%d code=%s groups=%d\n", kbd_group, kbd_ngroups > 0 ? kbd_code[kbd_group & 3] : "-", kbd_ngroups);
     } else if (!strcmp(line, "status")) {
         snprintf(reply, n, "ok version=%s windows=%d workspaces=%lu current=%lu notifications=%d dnd=%d tray=%d sni=%d dbus_notifications=%d dbus_sni=%d panels=%d scale=%.2f\n",
                  NEMA_VERSION, nclients, ndesktops, cur_desktop + 1, nnotifs, stt.dnd, ntray, sni_count(),
@@ -4184,7 +4250,7 @@ static void ipc_command(char *line, char *reply, size_t n)
         } else snprintf(reply, n, "error: no such menu entry\n");
     }
     else if (!strcmp(line, "quit")) { ev_quit = true; snprintf(reply, n, "ok\n"); }
-    else snprintf(reply, n, "error: unknown command (reload, toggle-start, dnd [on|off], sni-click I [B], menu-pick N, notify S | B, clear, workspace N, status, info, power ACTION, kbd-add CODE, kbd-remove N, kbd-search Q, kbd-option switch|caps V, kbd-repeat D R, kbd-ui [settings], kbd-layouts LIST, quit)\n");
+    else snprintf(reply, n, "error: unknown command (reload, toggle-start, dnd [on|off], sni-click I [B], menu-pick N, notify S | B, clear, workspace N, status, info, regions, popup, kbd [N], power ACTION, kbd-add CODE, kbd-remove N, kbd-search Q, kbd-option switch|caps V, kbd-repeat D R, kbd-ui [settings], kbd-layouts LIST, quit)\n");
 }
 
 typedef struct { bool used; int fd; char buf[512]; size_t len; int tid; } IpcClient;

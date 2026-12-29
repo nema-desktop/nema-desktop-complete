@@ -21,7 +21,7 @@ depends=(
     # window manager, compositor, notifications, authentication
     'icewm' 'picom' 'dunst' 'polkit' 'polkit-gnome' 'gnome-keyring' 'dbus' 'xcape' 'pacman-contrib'
     # toolkits and libraries
-    'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'librsvg' 'libarchive' 'libx11' 'libxrandr' 'libxss'
+    'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'librsvg' 'libarchive' 'libx11' 'libxcomposite' 'libxrandr' 'libxss'
     'gvfs' 'udisks2' 'shared-mime-info' 'webp-pixbuf-loader'
     # python tools
     'python' 'python-gobject' 'python-cairo'
@@ -36,11 +36,14 @@ depends=(
     'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'xdg-user-dirs' 'xdg-utils' 'wmctrl' 'ttf-dejavu'
     # a terminal that always exists (hel-terminal is used first when installed)
     'xterm'
+    # screen recording, emoji, firewall, system snapshots
+    'ffmpeg' 'noto-fonts-emoji' 'ufw'
     # default applications
     'geany' 'imv' 'zathura' 'zathura-pdf-mupdf' 'mpv' 'cups' 'system-config-printer' 'power-profiles-daemon'
 )
 makedepends=('gcc' 'make' 'pkgconf' 'gettext')
 optdepends=(
+    'timeshift: system snapshots (restore points)'
     'hel-terminal: Helwan Terminal, used first when installed'
     'hel-compress: Helwan Compress, in the file manager and the menus'
     'hpi: Helwan package installer, in the menus'

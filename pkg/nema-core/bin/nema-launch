@@ -6,7 +6,7 @@
 
 set -u
 
-NEMA_VERSION="1.7.0"
+NEMA_VERSION="0.0.1beta1"
 NEMA_SHARE="${NEMA_SHARE:-/usr/share/nema-desktop}"
 NEMA_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nema"
 NEMA_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nema"

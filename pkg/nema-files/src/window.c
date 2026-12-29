@@ -617,7 +617,7 @@ static const struct { const char *cmd, *accel; gboolean files_only; } default_ke
     { "cut", "<Control>x", TRUE }, { "paste", "<Control>v", TRUE }, { "selectall", "<Control>a", TRUE },
     { "undo", "<Control>z", TRUE }, { "redo", "<Control>y", TRUE }, { "redo", "<Control><Shift>z", TRUE }, { "newfolder", "<Control><Shift>n", FALSE },
     { "reload", "F5", FALSE }, { "rename", "F2", TRUE }, { "terminal", "F4", FALSE }, { "split", "F3", FALSE }, { "preview", "<Shift>F3", FALSE }, { "copyother", "<Shift>F5", TRUE }, { "moveother", "<Shift>F6", TRUE },
-    { "trash", "Delete", TRUE }, { "delete", "<Shift>Delete", TRUE }, { "up", "BackSpace", TRUE },
+    { "delete", "Delete", TRUE }, { "delete", "<Shift>Delete", TRUE }, { "trash", "<Control>Delete", TRUE }, { "up", "BackSpace", TRUE },
     { "compress", "", FALSE }, { "bookmark", "<Control>d", FALSE }, { "copypath", "<Control><Shift>c", TRUE },
     { "connect", "<Control>k", FALSE }, { "network", "", FALSE },
 };
@@ -1313,8 +1313,8 @@ void nf_window_context_menu(GtkWidget *from, GdkEvent *event)
         if (only_dir)
             menu_item(m, _("Add to bookmarks"), "bookmark", TRUE);
         menu_item(m, NULL, NULL, FALSE);
-        menu_item(m, _("Move to trash"), "trash", TRUE);
         menu_item(m, _("Delete permanently"), "delete", TRUE);
+        menu_item(m, _("Move to trash"), "trash", TRUE);
     } else {
         menu_item(m, _("New folder…"), "newfolder", TRUE);
         menu_item(m, _("New file…"), "newfile", TRUE);
@@ -1866,8 +1866,8 @@ static GtkWidget *build_menubar(Win *w)
     mb_item(w, m, _("Copy Location"), "Ctrl+Shift+C", "copypath", SEL, 0, NULL, FALSE);
     mb_sep(m);
     mb_item(w, m, _("Rename…"), "F2", "rename", SEL | WR, 0, NULL, FALSE);
-    mb_item(w, m, _("Move to Trash"), "Delete", "trash", SEL | WR, 0, NULL, FALSE);
-    mb_item(w, m, _("Delete Permanently"), "Shift+Delete", "delete", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Delete Permanently"), "Delete", "delete", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Move to Trash"), "Ctrl+Delete", "trash", SEL | WR, 0, NULL, FALSE);
     mb_item(w, m, _("Restore from Trash"), "", "restore", SEL | NEED_TRASH, 0, NULL, FALSE);
     mb_item(w, m, _("Empty Trash"), "", "emptytrash", NEED_TRASH, 0, NULL, FALSE);
     mb_item(w, m, _("Auto-Empty Trash…"), "", "autotrash", 0, 0, NULL, FALSE);

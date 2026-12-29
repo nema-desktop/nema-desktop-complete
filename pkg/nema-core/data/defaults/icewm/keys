@@ -29,6 +29,10 @@ key "Print"            nema-screenshot full
 key "Shift+Print"      nema-screenshot area
 key "Alt+Print"        nema-screenshot window
 
+# Screen recording and emoji
+key "Super+Alt+r"      nema-record
+key "Super+period"     nema-emoji
+
 # Volume
 key "XF86AudioRaiseVolume" nema-volume up
 key "XF86AudioLowerVolume" nema-volume down

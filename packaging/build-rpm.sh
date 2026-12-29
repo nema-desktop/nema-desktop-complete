@@ -17,10 +17,10 @@ License:    GPL-3.0-or-later
 URL:        https://github.com/nema-desktop
 Requires:   icewm picom dunst lxpolkit gnome-keyring dbus-x11 librsvg2 gvfs udisks2 shared-mime-info
 Requires:   python3 python3-gobject python3-cairo gtk3 setxkbmap xkeyboard-config xprop xrandr xrdb
-Requires:   xset xsetroot xdotool pulseaudio-utils i3lock scrot libnotify xdg-user-dirs xdg-utils wmctrl xterm polkit sudo xmessage
+Requires:   xset xsetroot xdotool pulseaudio-utils i3lock scrot libnotify xdg-user-dirs xdg-utils wmctrl xterm polkit sudo xmessage ufw google-noto-color-emoji-fonts
 Recommends: xcape pipewire-pulseaudio wireplumber volumeicon network-manager-applet nm-connection-editor
 Recommends: bluez blueman xdg-desktop-portal-gtk dejavu-sans-fonts webp-pixbuf-loader geany imv zathura
-Recommends: mpv cups system-config-printer power-profiles-daemon
+Recommends: mpv cups system-config-printer power-profiles-daemon timeshift ffmpeg-free
 
 %description
 IceWM-based desktop with its own panel, start menu, files, settings and session tools.

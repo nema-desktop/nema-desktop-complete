@@ -4,7 +4,7 @@ CFLAGS  ?= -O2 -g
 CFLAGS  += -std=gnu11 -Wall -Wextra -fstack-protector-strong -fPIE
 LDFLAGS += -pie -Wl,-z,relro,-z,now
 
-PKGS    := cairo x11
+PKGS    := cairo x11 xcomposite
 CFLAGS  += $(shell pkg-config --cflags $(PKGS))
 LIBS    := $(shell pkg-config --libs $(PKGS)) -lcairo -lm -ldl
 
@@ -17,12 +17,12 @@ endif
 
 PREFIX  ?= /usr/local
 SYSCONFDIR ?= /etc
-OBJS    := main.o util.o config.o icons.o sysinfo.o dbus.o power.o kbddb.o
+OBJS    := main.o util.o config.o icons.o sysinfo.o dbus.o power.o kbddb.o preview.o
 
 nema-panel: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
 
-%.o: %.c nema.h
+%.o: %.c nema.h preview.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 install: nema-panel

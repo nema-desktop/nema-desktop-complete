@@ -7,7 +7,7 @@
 #include <libintl.h>
 #include <sys/types.h>
 
-#define NEMA_VERSION "0.3.0"
+#define NEMA_VERSION "0.0.1beta1"
 #define NEMA_GETTEXT_DOMAIN "nema-session"
 #define _(s) gettext(s)
 #define N_(s) (s)

@@ -1,6 +1,6 @@
 # Maintainer: Helwan Linux
 pkgname=nema-start
-pkgver=1.2.1
+pkgver=0.0.1beta1
 pkgrel=2
 pkgdesc="Nema Start: the application menu of Nema Desktop (search, favorites, calculator, power buttons)"
 arch=('any')

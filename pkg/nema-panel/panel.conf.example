@@ -56,3 +56,6 @@ lock_on_suspend = true          # قفل الشاشة قبل التعليق
 # kbd_repeat_delay = 250                  # تأخير تكرار الحرف بالمللي ثانية
 # kbd_repeat_rate  = 40                   # عدد مرات التكرار في الثانية
 kbd_shortcut    = super+space   # اختصار تبديل اللغة تحت إدارة اللوحة (none لتعطيله) ؛ Alt+Shift يتولاه XKB عبر kbd_options
+
+# A thumbnail of the window when the pointer rests on its task button
+window_previews = true

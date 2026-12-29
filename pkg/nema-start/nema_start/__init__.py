@@ -1,7 +1,7 @@
 """Nema Start: the application menu of Nema Desktop."""
 import os
 
-__version__ = "1.2.1"
+__version__ = "0.0.1beta1"
 APP_ID = "org.helwan.NemaStart"
 
 

@@ -5,7 +5,7 @@
 #include <gio/gdesktopappinfo.h>
 #include <errno.h>
 
-#define NF_VERSION "0.9.3"
+#define NF_VERSION "0.0.1beta1"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {

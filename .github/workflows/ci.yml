@@ -39,6 +39,15 @@ jobs:
           (cd pkg/nema-start && python -m unittest discover -s tests)
           make -C pkg/nema-panel
           (cd pkg/nema-panel && dbus-run-session -- bash tests/dbusmenu-test.sh ./nema-panel && bash tests/xembed-test.sh)
+      - name: Settings, file operations, wallpaper and panel end-to-end tests
+        if: always()
+        run: |
+          pacman -S --noconfirm --needed xorg-xwininfo xorg-xauth libxtst libxcomposite imagemagick pulseaudio pulseaudio-alsa i3lock xdotool xorg-setxkbmap
+          make -C pkg/nema-settings check
+          make -C pkg/nema-files test
+          make -C pkg/nema-wallpaper test-e2e
+          make -C pkg/nema-panel
+          (cd pkg/nema-panel && NEMA_E2E=1 dbus-run-session -- bash tests/e2e.sh | tee /tmp/panel-e2e.log && ! grep -q '^FAIL' /tmp/panel-e2e.log)
       - name: Start the desktop on a virtual screen
         if: always()
         run: dbus-run-session -- bash ci/smoke.sh /tmp/smoke

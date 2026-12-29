@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hot corners
+Exec=nema-hotcorners --start
+TryExec=mcorners
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=hotcorners

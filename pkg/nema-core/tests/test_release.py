@@ -19,6 +19,21 @@ class Release(unittest.TestCase):
         self.assertTrue(read("README.md").startswith("# Nema Desktop " + pkg))
         self.assertTrue(read("CHANGELOG.md").split("\n## ", 1)[1].startswith(pkg))
 
+    def test_components_report_the_package_version(self):
+        pkg = os.path.join(ROOT, "..")
+        main = os.path.join(ROOT, "..", "..", "nema", "PKGBUILD")
+        if not os.path.exists(main):
+            self.skipTest("the whole source tree is not here")
+        with open(main, encoding="utf-8") as f:
+            version = re.search(r"^pkgver=(\S+)", f.read(), re.M).group(1)
+        for path, pattern in (("nema-panel/nema.h", r'NEMA_VERSION "([^"]+)"'),
+                              ("nema-session/include/nema.h", r'NEMA_VERSION "([^"]+)"'),
+                              ("nema-files/src/nema-files.h", r'NF_VERSION "([^"]+)"'),
+                              ("nema-start/nema_start/__init__.py", r'__version__ = "([^"]+)"'),
+                              ("nema-core/bin/nema-launch", r'^NEMA_VERSION="([^"]+)"')):
+            with open(os.path.join(pkg, path), encoding="utf-8") as f:
+                self.assertEqual(re.search(pattern, f.read(), re.M).group(1), version, path)
+
     def test_no_file_clash_with_the_nema_session_package(self):
         """The separate nema-session package owns /usr/bin/nema-session."""
         self.assertNotIn("nema-session ", re.search(r"^BINS\s*=(?:.*\\\n)*.*", read("Makefile"), re.M).group(0) + " ")

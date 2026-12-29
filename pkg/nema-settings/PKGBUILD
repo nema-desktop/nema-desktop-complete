@@ -1,6 +1,6 @@
 # Maintainer: Helwan Linux
 pkgname=nema-settings
-pkgver=0.3.1
+pkgver=0.0.1beta1
 pkgrel=2
 pkgdesc="Settings for the Nema desktop: standalone, no dependency on any other desktop environment"
 arch=('x86_64' 'aarch64')

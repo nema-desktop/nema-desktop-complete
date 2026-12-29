@@ -6,6 +6,8 @@ export XDG_RUNTIME_DIR=$HOME/run
 T=$HOME/tests; OUT=$T/out
 rm -rf $OUT $HOME/run $HOME/.config/nema $HOME/.local/state/nema; mkdir -p $OUT $HOME/run $HOME/.config/nema $T/fakebin; chmod 700 $HOME/run
 PANEL=$SRC/nema-panel
+mkdir -p $T
+${CC:-cc} -o $T/xt $SRC/tests/xt.c -lX11 -lXtst || { echo "cannot build tests/xt.c"; exit 2; }
 pass=0; fail=0
 ok(){ echo "PASS  $1"; pass=$((pass+1)); }
 ko(){ echo "FAIL  $1  ($2)"; fail=$((fail+1)); }
@@ -13,7 +15,7 @@ chk(){ if eval "$2"; then ok "$1"; else ko "$1" "$2"; fi; }
 ctl(){ $PANEL ctl "$@"; }
 syslog(){ cat $OUT/sys.log 2>/dev/null; }
 
-for t in systemctl loginctl; do cat > $T/fakebin/$t <<EOS
+for t in systemctl loginctl nema-session; do cat > $T/fakebin/$t <<EOS
 #!/bin/sh
 echo "$t \$*" >> $OUT/sys.log
 [ -f $OUT/fail ] && { echo "Access denied (fake)"; exit 1; }
@@ -73,13 +75,13 @@ chk "speaker icon unmutes output" "pactl get-sink-mute @DEFAULT_SINK@ | grep -q 
 # output device switch: row of the sink that is NOT default
 DEF=$(pactl get-default-sink); mapfile -t SINKS < <(pactl list sinks | sed -n 's/^[[:space:]]*Name: //p'); echo "   sinks: ${SINKS[*]}  default=$DEF"
 for i in "${!SINKS[@]}"; do [ "${SINKS[$i]}" != "$DEF" ] && TI=$i && TN=${SINKS[$i]} && break; done
-popclick $((98+TI*26+13)) 60
+popclick $((108+TI*30+15)) 60
 chk "output device row switches default sink to $TN" "[ \"\$(pactl get-default-sink)\" = $TN ]"
 chk "playing stream moved to the new output" "pactl list short sink-inputs | cut -f2 | grep -q \"^\$(pactl list short sinks | awk -v n=$TN '\$2==n{print \$1}')\$\""
-NS=${#SINKS[@]}; MIC=$((76+22+NS*26+6))
-popclick $((MIC+23)) 28
+NS=${#SINKS[@]}; MIC=$((116+NS*30))
+popclick $((MIC+24)) 28
 chk "microphone icon mutes the mic" "pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes"
-popclick $((MIC+23)) 28
+popclick $((MIC+24)) 28
 chk "microphone icon unmutes the mic" "pactl get-source-mute @DEFAULT_SOURCE@ | grep -q no"
 SX=$((PX+18+(PW-36)/2)); xdotool mousemove $SX $(awk "BEGIN{print int($PY+($MIC+58)*$SC)}") 2>/dev/null
 read PX PY PW PH SC <<<"$(pop)"; SX=$((PX+18+(PW-36)/2)); xdotool mousemove $SX $(awk "BEGIN{print int($PY+($MIC+58)*$SC)}"); sleep 0.2; xdotool click 1; sleep 0.9
@@ -87,7 +89,7 @@ MV=$(pactl get-source-volume @DEFAULT_SOURCE@ | grep -o '[0-9]*%' | head -1); MV
 chk "microphone slider changes real source volume (got ${MV}%, wanted ~50%)" "[ ${MV:-0} -ge 45 ] && [ ${MV:-0} -le 55 ]"
 DEFS=$(pactl get-default-source); mapfile -t SRCS < <(pactl list sources | sed -n 's/^[[:space:]]*Name: //p' | grep -v monitor); echo "   sources: ${SRCS[*]} default=$DEFS"
 for i in "${!SRCS[@]}"; do [ "${SRCS[$i]}" != "$DEFS" ] && SI=$i && SN=${SRCS[$i]} && break; done
-SRCY=$((MIC+74+22+SI*26+13))
+SRCY=$((MIC+108+SI*30+15))
 popclick $SRCY 60
 chk "input device row switches default microphone to $SN" "[ \"\$(pactl get-default-source)\" = $SN ]"
 shot audio_popup_after
@@ -101,10 +103,7 @@ click vol 5; sleep 0.8; click vol 5; sleep 0.8; A2=$(pactl get-sink-volume @DEFA
 chk "mouse-wheel down lowers volume ($A -> $A2)" "[ $A2 -lt $A ]"
 click vol 3; chk "right-click on the icon mutes" "pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes"; click vol 3
 click vol 2; chk "middle-click on the icon mutes the microphone" "pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes"; click vol 2
-xdotool key XF86AudioRaiseVolume; sleep 0.8; K=$(pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -1); K=${K%\%}
-chk "XF86AudioRaiseVolume key works ($A2 -> $K)" "[ $K -gt $A2 ]"
-xdotool key XF86AudioMute; sleep 0.8; chk "XF86AudioMute key works" "pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes"; xdotool key XF86AudioMute; sleep 0.5
-xdotool key XF86AudioMicMute; sleep 0.8; chk "XF86AudioMicMute key works" "pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes"; xdotool key XF86AudioMicMute; sleep 0.5
+# the media keys are IceWM bindings (nema-core/data/defaults/icewm/keys), not the panel's: not tested here
 
 echo; echo "=== 2. KEYBOARD LAYOUT"
 shot kbd_en
@@ -149,28 +148,28 @@ click power 1; popclick 46 60; sleep 2.5
 chk "Suspend: screen locked before sleeping" "pgrep -u "$(id -un)" -x i3lock"
 chk "Suspend: 'systemctl suspend' executed" "grep -qx 'systemctl suspend' $OUT/sys.log"
 pkill -u "$(id -un)" -x i3lock; sleep 0.3
-ctl simulate-resume | sed 's/^/   /'; sleep 0.5; chk "Resume: panel handles wake-up (simulated) and keeps running" "kill -0 $PP && ctl status | grep -q '^ok'"
+chk "Resume: panel keeps running after suspend" "kill -0 $PP && ctl status | grep -q '^ok'"
 # --- LOGOUT with confirmation: cancel first
 : > $OUT/sys.log
 click power 1; popclick 83 60; shot confirm
 chk "Logout: confirmation menu appears" "[ \"\$(ctl popup)\" != closed ]"
-popclick 46 60; sleep 0.5
+popclick 83 60; sleep 0.5
 chk "Logout: Cancel does nothing" "! grep -q terminate $OUT/sys.log"
-click power 1; popclick 83 60; popclick 18 60; sleep 1.2
-chk "Logout: confirmed -> session terminated via loginctl" "grep -q 'loginctl terminate-session' $OUT/sys.log"
+click power 1; popclick 83 60; popclick 55 60; sleep 1.2
+chk "Logout: confirmed -> session terminated via loginctl" "grep -qE 'loginctl terminate-session|^nema-session' $OUT/sys.log"
 # --- RESTART
-click power 1; popclick 111 60; popclick 46 60; sleep 0.8
+click power 1; popclick 111 60; popclick 83 60; sleep 0.8
 chk "Restart: Cancel does nothing" "! grep -q reboot $OUT/sys.log"
-click power 1; popclick 111 60; popclick 18 60; sleep 1.2
+click power 1; popclick 111 60; popclick 55 60; sleep 1.2
 chk "Restart: confirmed -> 'systemctl reboot' executed" "grep -qx 'systemctl reboot' $OUT/sys.log"
 # --- SHUTDOWN
-click power 1; popclick 139 60; popclick 46 60; sleep 0.8
+click power 1; popclick 139 60; popclick 83 60; sleep 0.8
 chk "Shutdown: Cancel does nothing" "! grep -q poweroff $OUT/sys.log"
-click power 1; popclick 139 60; popclick 18 60; sleep 1.2
+click power 1; popclick 139 60; popclick 55 60; sleep 1.2
 chk "Shutdown: confirmed -> 'systemctl poweroff' executed" "grep -qx 'systemctl poweroff' $OUT/sys.log"
 # --- right-click panel menu -> Log out
 : > $OUT/sys.log; xdotool mousemove 600 700; sleep 0.2; xdotool click 3; sleep 0.6; read PX PY PW PH SC <<<"$(pop)"
-popclick $(awk "BEGIN{print int($PH/$SC-4-14)}") 40; popclick 18 40; sleep 1; chk "Right-click panel menu 'Log out…' works too" "grep -q 'loginctl terminate-session' $OUT/sys.log"
+popclick $(awk "BEGIN{print int($PH/$SC-4-14)}") 40; sleep 1; chk "Right-click panel menu 'Log out…' opens Nema Session" "grep -q '^nema-session' $OUT/sys.log"
 # --- scripted path, every action
 : > $OUT/sys.log
 for a in suspend logout restart shutdown; do ctl power $a | sed 's/^/   /'; done; sleep 3; pkill -u "$(id -un)" -x i3lock

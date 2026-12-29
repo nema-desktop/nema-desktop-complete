@@ -20,6 +20,6 @@ install:
 
 test:
 	python3 -m unittest discover -s tests -v
-	./tests/integration.sh
+	bash tests/integration.sh
 
 .PHONY: install test

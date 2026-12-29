@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.1beta1
+
+- One version number for every component, taken from the package.
+
 ## 1.7.0
 
 - **The session launcher is now `nema-launch`** (was `nema-session`). The name `/usr/bin/nema-session` belongs to the

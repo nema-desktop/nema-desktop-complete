@@ -9,7 +9,7 @@
 #  the sources from your GitHub repository, for when you have published it.)
 
 pkgname=nema-wallpaper
-pkgver=1.0
+pkgver=0.0.1beta1
 pkgrel=1
 pkgdesc='Standalone wallpaper manager for IceWM (Nema): multi-monitor, no daemon, no network'
 arch=('x86_64' 'aarch64')

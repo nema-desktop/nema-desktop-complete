@@ -959,3 +959,12 @@ msgstr "إمكانية الوصول"
 
 msgid "Report a problem"
 msgstr "الإبلاغ عن مشكلة"
+
+msgid "Hot corners"
+msgstr "أركان الشاشة"
+
+msgid "Firewall"
+msgstr "الجدار الناري"
+
+msgid "System snapshots"
+msgstr "نقاط استعادة النظام"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# nema-emoji: open the emoji picker (rofimoji).
+command -v rofimoji >/dev/null 2>&1 && exec rofimoji "$@"
+notify-send "nema-emoji" "rofimoji is not installed" 2>/dev/null
+echo "nema-emoji: rofimoji is not installed" >&2
+exit 127

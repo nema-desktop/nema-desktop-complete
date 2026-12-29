@@ -12,7 +12,7 @@
 #include <poll.h>
 #include <cairo/cairo.h>
 
-#define NEMA_VERSION "1.0.3"
+#define NEMA_VERSION "0.0.1beta1"
 
 /* ------------------------------------------------------------ logging */
 void log_init(bool verbose);
@@ -58,6 +58,7 @@ typedef struct {
     int      position;            /* 0 top, 1 bottom */
     int      height;              /* logical px */
     bool     autohide;
+    bool     window_previews;
     double   opacity;             /* 0.2 .. 1.0 */
     double   scale;               /* 0 = automatic from DPI */
     char     theme[24];

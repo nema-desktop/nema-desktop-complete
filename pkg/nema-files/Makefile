@@ -30,7 +30,13 @@ install: all
 	for a in data/actions/*.action; do install -Dm644 $$a $(DESTDIR)$(PREFIX)/share/nema-files/actions/$$(basename $$a); done
 	for l in $(LANGS); do install -Dm644 po/$$l.mo $(DESTDIR)$(PREFIX)/share/locale/$$l/LC_MESSAGES/nema-files.mo; done
 
-clean:
-	rm -f nema-files po/*.mo
+test: tests/test_ops
+	xvfb-run -a dbus-run-session -- ./tests/test_ops
 
-.PHONY: all install clean pot
+tests/test_ops: tests/test_ops.c $(filter-out src/main.c,$(SRC)) src/nema-files.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(LDFLAGS) -o $@ tests/test_ops.c $(filter-out src/main.c,$(SRC)) $(LDLIBS)
+
+clean:
+	rm -f nema-files po/*.mo tests/test_ops
+
+.PHONY: all install clean pot test

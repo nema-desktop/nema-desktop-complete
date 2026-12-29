@@ -823,8 +823,8 @@ static void show_menu(Desk *d, GdkEvent *e)
         if (one_archive)
             add_item(d, m, _("Extract here"), "extract", TRUE);
         add_item(d, m, NULL, NULL, FALSE);
-        add_item(d, m, _("Move to trash"), "trash", TRUE);
         add_item(d, m, _("Delete permanently"), "delete", TRUE);
+        add_item(d, m, _("Move to trash"), "trash", TRUE);
     } else {
         add_item(d, m, _("New folder…"), "newfolder", TRUE);
         add_item(d, m, _("New file…"), "newfile", TRUE);
@@ -1103,6 +1103,7 @@ static gboolean on_key(GtkWidget *w, GdkEventKey *e, Desk *d)
         case GDK_KEY_x: cmd = "cut"; break;
         case GDK_KEY_v: cmd = "paste"; break;
         case GDK_KEY_a: cmd = "selectall"; break;
+        case GDK_KEY_Delete: cmd = "trash"; break;
         case GDK_KEY_z: cmd = "undo"; break;
         case GDK_KEY_y: cmd = "redo"; break;
         }
@@ -1111,7 +1112,7 @@ static gboolean on_key(GtkWidget *w, GdkEventKey *e, Desk *d)
         if (key == GDK_KEY_n) cmd = "newfolder";
     } else if (mods == 0) {
         switch (key) {
-        case GDK_KEY_Delete: cmd = "trash"; break;
+        case GDK_KEY_Delete: case GDK_KEY_KP_Delete: cmd = "delete"; break;
         case GDK_KEY_F2: cmd = "rename"; break;
         case GDK_KEY_F5: cmd = "reload"; break;
         case GDK_KEY_Return: case GDK_KEY_KP_Enter: cmd = "open"; break;

@@ -1,6 +1,6 @@
 # Maintainer: Nema Desktop <https://github.com/nema-desktop>
 pkgname=nema-session
-pkgver=0.3.0
+pkgver=0.0.1beta1
 pkgrel=2
 pkgdesc='Generic, standalone Linux session manager (logout, power, lock) for any desktop or window manager'
 arch=('x86_64' 'aarch64')

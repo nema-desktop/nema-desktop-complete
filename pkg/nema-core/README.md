@@ -1,4 +1,4 @@
-# Nema Desktop 1.7.0
+# Nema Desktop 0.0.1beta1
 
 Nema Desktop is a lightweight X11 desktop for Helwan Linux. This repository is the
 **session and the glue**: it starts the components, wires them together and ships the

@@ -39,7 +39,7 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update
-          apt-get install -y build-essential dpkg-dev pkg-config gettext libgtk-3-dev libx11-dev \
+          apt-get install -y build-essential dpkg-dev pkg-config gettext libgtk-3-dev libx11-dev libxcomposite-dev libxtst-dev \
             libxrandr-dev libxss-dev libxinerama-dev libarchive-dev libdbus-1-dev libpulse-dev
       - name: Build
         run: bash packaging/build-deb.sh dist
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build dependencies
         run: |
-          dnf install -y gcc make pkgconf-pkg-config gettext rpm-build gtk3-devel libX11-devel \
+          dnf install -y gcc make pkgconf-pkg-config gettext rpm-build gtk3-devel libX11-devel libXcomposite-devel \
             libXrandr-devel libXScrnSaver-devel libXinerama-devel libarchive-devel dbus-devel pulseaudio-libs-devel
       - name: Build
         run: bash packaging/build-rpm.sh dist

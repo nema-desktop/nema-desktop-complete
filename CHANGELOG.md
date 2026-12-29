@@ -3,6 +3,21 @@
 ## Unreleased
 
 ### Added
+- Window thumbnails when the pointer rests on a task button.
+- Screen recording (Super+Alt+R), emoji picker (Super+period), hot corners.
+- Firewall (ufw) and system snapshots (Timeshift) pages in Settings.
+- Tests for copying, moving and deleting in Nema Files.
+
+### Changed
+- Delete now removes files permanently after a confirmation; Ctrl+Delete moves them to the trash.
+- Every component reports the package version.
+
+### Fixed
+- Stale panel end-to-end test; middle click on the speaker icon mutes the microphone; CI runs more of the tests.
+
+## Earlier changes
+
+### Added
 - Signed update repositories for apt, dnf and pacman (see REPOSITORY.md).
 - Debian, Ubuntu and Fedora support in the software manager, updates and user accounts.
 - "Report a problem" button in Settings, also in the menus (`nema-report`): saves a report and opens the issues page.
