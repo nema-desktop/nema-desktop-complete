@@ -42,7 +42,7 @@ jobs:
       - name: Settings, file operations, wallpaper and panel end-to-end tests
         if: always()
         run: |
-          pacman -S --noconfirm --needed xorg-xwininfo xorg-xauth libxtst libxcomposite imagemagick pulseaudio pulseaudio-alsa i3lock xdotool xorg-setxkbmap
+          pacman -S --noconfirm --needed xorg-xwininfo xorg-xauth libxtst libxcomposite imagemagick i3lock xdotool xorg-setxkbmap
           make -C pkg/nema-settings check
           make -C pkg/nema-files test
           make -C pkg/nema-wallpaper test-e2e

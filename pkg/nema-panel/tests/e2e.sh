@@ -1,5 +1,5 @@
 #!/bin/bash
-[ "${NEMA_E2E:-}" = 1 ] || { echo "set NEMA_E2E=1: this test kills Xvfb, pulseaudio and i3lock of the current user; use a disposable account"; exit 2; }
+[ "${NEMA_E2E:-}" = 1 ] || { echo "set NEMA_E2E=1: this test starts PipeWire and kills Xvfb and i3lock of the current user; use a disposable account"; exit 2; }
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 export HOME=$(mktemp -d /tmp/nema-e2e.XXXXXX) DISPLAY=:99
 export XDG_RUNTIME_DIR=$HOME/run
@@ -25,14 +25,18 @@ chmod +x $T/fakebin/$t; done
 export PATH=$T/fakebin:$PATH
 
 Xvfb :99 -screen 0 1280x720x24 >$OUT/xvfb.log 2>&1 & sleep 1.5
-pulseaudio --start --exit-idle-time=-1 --log-target=file:$OUT/pa.log --disallow-exit -n \
-  -L "module-null-sink sink_name=speakers sink_properties=device.description=Speakers" \
-  -L "module-null-sink sink_name=hdmi sink_properties=device.description=HDMI_Output" \
-  -L "module-remap-source master=speakers.monitor source_name=mic_internal source_properties=device.description=Internal_Mic" \
-  -L "module-remap-source master=hdmi.monitor source_name=mic_usb source_properties=device.description=USB_Headset_Mic" \
-  -L "module-native-protocol-unix" 2>>$OUT/pa.log
+pipewire >$OUT/pipewire.log 2>&1 & PW=$!
+wireplumber >$OUT/wireplumber.log 2>&1 & WP=$!
+pipewire-pulse >$OUT/pipewire-pulse.log 2>&1 & PWP=$!
+for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.2; done
+pactl info >/dev/null 2>&1 || { echo "cannot start PipeWire, see $OUT/pipewire*.log"; exit 2; }
+for s in speakers:Speakers hdmi:HDMI_Output; do
+  pactl load-module module-null-sink sink_name=${s%:*} sink_properties=device.description=${s#*:} >/dev/null
+done
+pactl load-module module-remap-source master=speakers.monitor source_name=mic_internal source_properties=device.description=Internal_Mic >/dev/null
+pactl load-module module-remap-source master=hdmi.monitor source_name=mic_usb source_properties=device.description=USB_Headset_Mic >/dev/null
 sleep 1; pactl set-default-sink speakers; pactl set-default-source mic_internal
-pactl load-module module-sine sink=speakers >/dev/null 2>&1
+pacat --device=speakers /dev/zero >/dev/null 2>&1 & PLAY=$!   # a playing stream, moved between outputs below
 cat > $HOME/.config/nema/panel.conf <<EOC
 position = bottom
 height = 40
@@ -184,4 +188,4 @@ sed -i '/^lock_command/d' $HOME/.config/nema/panel.conf; echo "shutdown_command 
 ctl power shutdown >/dev/null; sleep 1; chk "shutdown_command override from panel.conf is honoured" "[ -f $OUT/custom_shutdown ]"
 
 echo; echo "=== summary: $pass passed, $fail failed"
-kill $PP 2>/dev/null; pkill -u "$(id -un)" pulseaudio; pkill -u "$(id -un)" Xvfb
+kill $PP 2>/dev/null; kill $PLAY $PWP $WP $PW 2>/dev/null; pkill -u "$(id -un)" Xvfb
