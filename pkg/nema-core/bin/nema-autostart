@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""nema-autostart: the component manager of the Nema session.
+
+Every part of the desktop (panel, start menu, file manager, wallpaper, settings...)
+is a "component": a standard XDG autostart file. Installing a package that ships one
+is all it takes for that part to start with the session; nothing in the session has to
+be edited. Component files are read from, in order (a later file with the same name wins):
+
+    /usr/share/nema/autostart   components that Nema itself ships (fallbacks)
+    /etc/xdg/autostart          components of other packages
+    ~/.config/autostart         the user's own (Hidden=true disables one)
+
+Besides the standard keys (Exec, TryExec, OnlyShowIn, NotShowIn, Hidden, ...), a
+component may use:
+
+    X-Nema-Provides=taskbar;notifications   what it does. Only one component per
+                                            capability runs: the highest priority.
+    X-Nema-Priority=50                      higher wins (default 50)
+    X-Nema-Phase=2                          start order, lowest first (default 2)
+    X-Nema-Restart=true                     restart it if it exits (with a back-off)
+
+Usage:
+    nema-autostart --supervise     start the components and keep them running
+    nema-autostart --list          show what would be started, and why not
+    nema-autostart --status        show what is running now
+    nema-autostart --provides CAP  exit status 0 when a component of CAP would start
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+
+DEFAULT_PRIORITY = 50
+DEFAULT_PHASE = 2
+RESTART_LIMIT = 5            # restarts ...
+RESTART_WINDOW = 60.0        # ... within this many seconds, then give up
+FIELD_CODE = re.compile(r"%[fFuUdDnNickvm]")
+
+# Capabilities of well-known programs that do not declare X-Nema-Provides themselves
+# (for example the autostart files of the distribution). This avoids starting two
+# compositors, two notification daemons, two authentication agents...
+KNOWN = {
+    "picom": "compositor", "compton": "compositor", "xcompmgr": "compositor",
+    "dunst": "notifications", "mako": "notifications", "xfce4-notifyd": "notifications",
+    "volumeicon": "volume", "pasystray": "volume", "pa-applet": "volume",
+    "nm-applet": "network-applet",
+    "polkit-gnome-authentication-agent-1": "polkit", "lxpolkit": "polkit",
+    "polkit-mate-authentication-agent-1": "polkit", "xfce-polkit": "polkit",
+    "lxqt-policykit-agent": "polkit", "nema-polkit-agent": "polkit",
+}
+
+
+# ----------------------------------------------------------- parsing ----
+def parse(path):
+    entry, inside = {}, False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                line = line.strip()
+                if line.startswith("["):
+                    inside = line == "[Desktop Entry]"
+                elif inside and "=" in line and not line.startswith("#"):
+                    key, value = line.split("=", 1)
+                    if "[" not in key:                      # ignore translated keys
+                        entry[key.strip()] = value.strip()
+    except OSError:
+        return {}
+    return entry
+
+
+def exec_argv(command):
+    try:
+        parts = shlex.split((command or "").replace("%%", "\0"))
+    except ValueError:
+        return []
+    result = []
+    for part in parts:
+        cleaned = FIELD_CODE.sub("", part).replace("\0", "%")
+        if cleaned or not FIELD_CODE.fullmatch(part):
+            result.append(cleaned)
+    return result
+
+
+def split_list(value):
+    return [v for v in (value or "").replace(",", ";").split(";") if v]
+
+
+def to_int(value, default):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+class Component:
+    def __init__(self, cid, path, entry):
+        self.id = cid
+        self.path = path
+        self.entry = entry
+        self.argv = exec_argv(entry.get("Exec", ""))
+        self.name = entry.get("Name") or cid
+        self.priority = to_int(entry.get("X-Nema-Priority"), DEFAULT_PRIORITY)
+        self.phase = to_int(entry.get("X-Nema-Phase"), DEFAULT_PHASE)
+        self.restart = entry.get("X-Nema-Restart", "").lower() == "true"
+        self.delay = to_int(re.sub(r"\D", "", entry.get("X-GNOME-Autostart-Delay", "")), 0)
+        provides = split_list(entry.get("X-Nema-Provides"))
+        if not provides and self.argv:
+            known = KNOWN.get(os.path.basename(self.argv[0]))
+            provides = [known] if known else []
+        self.provides = provides
+
+    @property
+    def program(self):
+        return os.path.basename(self.argv[0]) if self.argv else ""
+
+
+# --------------------------------------------------------- decisions ----
+def installed(program, env):
+    if not program:
+        return False
+    if os.sep in program:
+        return os.access(program, os.X_OK)
+    return any(os.access(os.path.join(d, program), os.X_OK)
+               for d in env.get("PATH", "").split(os.pathsep) if d)
+
+
+def is_disabled(comp, disabled):
+    names = {comp.id, comp.program, comp.id.replace("nema-", "", 1)} | set(comp.provides)
+    return bool(names & set(disabled))
+
+
+def eligible(comp, env, disabled):
+    """(True, "") when the component may start in this session, else (False, reason)."""
+    entry = comp.entry
+    if entry.get("Type", "Application") != "Application":
+        return False, "not an application"
+    if entry.get("Hidden", "").lower() == "true":
+        return False, "hidden"
+    if entry.get("X-GNOME-Autostart-enabled", "true").lower() == "false":
+        return False, "disabled in its file"
+    if is_disabled(comp, disabled):
+        return False, "disabled by the user (NEMA_DISABLE)"
+    current = [d for d in env.get("XDG_CURRENT_DESKTOP", "").split(":") if d]
+    only, nots = split_list(entry.get("OnlyShowIn")), split_list(entry.get("NotShowIn"))
+    if only and not set(only) & set(current):
+        return False, "only for " + ";".join(only)
+    if nots and set(nots) & set(current):
+        return False, "not for " + ";".join(nots)
+    if not comp.argv:
+        return False, "no Exec"
+    if entry.get("TryExec") and not installed(entry["TryExec"], env):
+        return False, "%s is not installed" % entry["TryExec"]
+    if not installed(comp.argv[0], env):
+        return False, "%s is not installed" % comp.argv[0]
+    return True, ""
+
+
+def collect(env):
+    config_home = env.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    system = [d for d in (env.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    folders = [env.get("NEMA_COMPONENTS_DIR", "/usr/share/nema/autostart")]
+    folders += [os.path.join(d, "autostart") for d in reversed(system)]
+    folders.append(os.path.join(config_home, "autostart"))
+    found = {}
+    for folder in folders:
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            if name.endswith(".desktop"):
+                found[name[:-8]] = os.path.join(folder, name)
+    return [Component(cid, path, parse(path)) for cid, path in found.items()]
+
+
+def plan(components, env, disabled):
+    """Decide what starts. Returns [(component, start?, reason)], in start order."""
+    ordered = sorted(components, key=lambda c: (c.phase, -c.priority, c.id))
+    provided = {}                 # capability -> id of the component that provides it
+    seen_argv = set()
+    result = []
+    for comp in ordered:
+        ok, reason = eligible(comp, env, disabled)
+        if ok:
+            clash = [cap for cap in comp.provides if cap in provided]
+            if comp.provides and len(clash) == len(comp.provides):
+                ok, reason = False, "%s is already provided by %s" % (",".join(clash), provided[clash[0]])
+            elif tuple(comp.argv) in seen_argv:
+                ok, reason = False, "the same command is already started"
+        if ok:
+            for cap in comp.provides:
+                provided.setdefault(cap, comp.id)
+            seen_argv.add(tuple(comp.argv))
+        result.append((comp, ok, reason or "ok"))
+    return result
+
+
+def provides_capability(cap, env, disabled):
+    return any(ok and cap in comp.provides for comp, ok, _ in plan(collect(env), env, disabled))
+
+
+# ------------------------------------------------------------ running ----
+def cache_dir(env):
+    return os.path.join(env.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "nema")
+
+
+class Runner:
+    """Starts components and restarts the ones that ask for it."""
+
+    def __init__(self, env, log, clock=time.monotonic, spawn=None):
+        self.env, self.log, self.clock = env, log, clock
+        self.spawn = spawn or self._spawn
+        self.items = {}          # id -> dict(state)
+
+    def _spawn(self, comp):
+        argv = list(comp.argv)
+        if os.sep not in argv[0]:
+            argv[0] = shutil.which(argv[0], path=self.env.get("PATH")) or argv[0]
+        if comp.delay:
+            argv = ["sh", "-c", 'sleep "$1"; shift; exec "$@"', "sh", str(comp.delay)] + argv
+        return subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL,
+                                stdout=self.log, stderr=self.log)
+
+    def add(self, comp, start, reason):
+        item = {"comp": comp, "proc": None, "starts": [], "state": "skipped", "reason": reason,
+                "gave_up": False}
+        self.items[comp.id] = item
+        if start:
+            self._start(item)
+
+    def _start(self, item):
+        comp = item["comp"]
+        try:
+            item["proc"] = self.spawn(comp)
+        except OSError as exc:
+            item.update(state="failed", reason=str(exc), proc=None)
+            self.log_line("failed to start %s: %s" % (comp.id, exc))
+            return
+        item["starts"].append(self.clock())
+        item.update(state="running", reason="")
+        self.log_line("started %s: %s" % (comp.id, " ".join(comp.argv)))
+
+    def log_line(self, text):
+        try:
+            self.log.write(("%s nema-autostart: %s\n" % (time.strftime("%F %T"), text)).encode()
+                           if "b" in getattr(self.log, "mode", "") else
+                           "%s nema-autostart: %s\n" % (time.strftime("%F %T"), text))
+            self.log.flush()
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def tick(self):
+        """Look at the running components; restart the ones that must stay up."""
+        now = self.clock()
+        for item in self.items.values():
+            proc = item["proc"]
+            if proc is None or item["gave_up"]:
+                continue
+            code = proc.poll()
+            if code is None:
+                continue
+            comp = item["comp"]
+            item["proc"] = None
+            if not comp.restart:
+                item.update(state="exited", reason="exit status %d" % code)
+                continue
+            recent = [t for t in item["starts"] if now - t < RESTART_WINDOW]
+            item["starts"] = recent
+            if len(recent) >= RESTART_LIMIT:
+                item.update(state="gave up", reason="crashed %d times in a minute" % len(recent), gave_up=True)
+                self.log_line("giving up on %s: %s" % (comp.id, item["reason"]))
+                continue
+            self.log_line("%s exited (%d); restarting" % (comp.id, code))
+            self._start(item)
+
+    def status(self):
+        out = {}
+        for cid, item in self.items.items():
+            proc = item["proc"]
+            out[cid] = {"state": item["state"], "reason": item["reason"],
+                        "pid": proc.pid if proc else None,
+                        "restarts": max(0, len(item["starts"]) - 1),
+                        "provides": item["comp"].provides}
+        return out
+
+
+def write_status(env, status):
+    path = os.path.join(cache_dir(env), "components.json")
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w") as handle:
+            json.dump(status, handle, indent=1)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def session_alive(env):
+    word = env.get("NEMA_SESSION_PROCESS", "icewm-session")
+    if not word:
+        return True
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", word],
+                          stdout=subprocess.DEVNULL).returncode == 0
+
+
+def supervise(env, disabled, poll=1.0):
+    os.makedirs(cache_dir(env), exist_ok=True)
+    with open(os.path.join(cache_dir(env), "apps.log"), "a") as log:
+        runner = Runner(env, log)
+        for comp, ok, reason in plan(collect(env), env, disabled):
+            runner.add(comp, ok, reason)
+            if not ok and reason not in ("hidden", "disabled in its file") and not reason.startswith(("only for", "not for")):
+                runner.log_line("skipped %s: %s" % (comp.id, reason))
+        write_status(env, runner.status())
+        last, gone = None, 0
+        while True:
+            time.sleep(poll)
+            runner.tick()
+            status = runner.status()
+            if status != last:
+                write_status(env, status)
+                last = status
+            gone = 0 if session_alive(env) else gone + 1
+            if gone >= 3:                       # the session ended
+                runner.log_line("the session ended; stopping")
+                return 0
+
+
+# --------------------------------------------------------------- main ----
+def main(argv, env=None):
+    env = dict(os.environ if env is None else env)
+    disabled = env.get("NEMA_DISABLE", "").split()
+    mode = argv[0] if argv else "--supervise"
+    if mode == "--provides" and len(argv) == 2:
+        return 0 if provides_capability(argv[1], env, disabled) else 1
+    if mode == "--list":
+        for comp, ok, reason in plan(collect(env), env, disabled):
+            print("%-5s %-28s prio %-3d phase %d  %s" % ("start" if ok else "skip", comp.id, comp.priority,
+                                                           comp.phase, "" if ok else reason))
+        return 0
+    if mode == "--status":
+        try:
+            with open(os.path.join(cache_dir(env), "components.json")) as handle:
+                status = json.load(handle)
+        except (OSError, ValueError):
+            print("nema-autostart is not running (no status yet)")
+            return 1
+        for cid, item in sorted(status.items()):
+            pid = item.get("pid")
+            alive = bool(pid) and os.path.exists("/proc/%d" % pid)
+            state = item["state"] if item["state"] != "running" or alive else "stopped"
+            extra = ("pid %d" % pid if alive else item.get("reason", ""))
+            if item.get("restarts"):
+                extra += "  (restarted %d times)" % item["restarts"]
+            print("%-9s %-28s %s" % (state, cid, extra))
+        return 0
+    if mode == "--supervise":
+        return supervise(env, disabled)
+    sys.stderr.write(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

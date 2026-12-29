@@ -1,0 +1,67 @@
+#!/bin/sh
+# nema-power: lock, log out, suspend, restart or shut down.
+# Usage: nema-power {lock|logout|suspend|reboot|poweroff|menu|profile} [--yes]
+
+set -u
+
+t() { nema-t "$@" 2>/dev/null || echo "$1"; }
+notify() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Nema" "$@"; }
+
+# confirm <question>: ask with xmessage; succeeds only on "Yes".
+confirm() {
+    [ "${NEMA_YES:-0}" = 1 ] && return 0
+    command -v xmessage >/dev/null 2>&1 || return 0
+    xmessage -center -buttons "$(t Yes):0,$(t Cancel):1" -default "$(t Cancel)" "$(t "$1")"
+}
+
+do_lock() {
+    command -v nema-lock >/dev/null 2>&1 && nema-lock && return 0
+    notify "$(t "Cannot lock the screen")" "$(t "No screen locker found. Install i3lock.")"
+    return 1
+}
+
+action="${1:-}"
+[ "${2:-}" = "--yes" ] || [ "${2:-}" = "-y" ] && NEMA_YES=1
+
+case "$action" in
+    lock)     do_lock ;;
+    logout)   confirm "Log out of Nema Desktop?" && pkill -TERM -u "$(id -u)" -x icewm-session ;;
+    suspend)  # some lockers stay in the foreground, so lock in the background first
+              do_lock & sleep 1; systemctl suspend ;;
+    sleep)    systemctl suspend || loginctl suspend ;;   # no lock: the caller decides
+    profile)  # power-saver | balanced | performance; without a name: show the current one
+              if [ -n "${2:-}" ]; then powerprofilesctl set "$2"; else powerprofilesctl get; fi ;;
+    reboot)   confirm "Restart the computer now?" && systemctl reboot ;;
+    poweroff|shutdown)
+              confirm "Shut down the computer now?" && systemctl poweroff ;;
+    menu)
+        if command -v nema-power-dialog >/dev/null 2>&1; then
+            choice="$(nema-power-dialog)" || exit 0
+            case "$choice" in
+                lock)    exec "$0" lock ;;
+                logout)  exec "$0" logout --yes ;;
+                suspend) exec "$0" suspend ;;
+                reboot)  exec "$0" reboot --yes ;;
+                poweroff) exec "$0" poweroff --yes ;;
+            esac
+            exit 0
+        fi
+        # Fallback without GTK: xmessage
+        if ! command -v xmessage >/dev/null 2>&1; then
+            echo "nema-power: nema-power-dialog or xmessage is needed for the menu" >&2; exit 1
+        fi
+        xmessage -center -default "$(t Cancel)" \
+            -buttons "$(t Lock):10,$(t "Log out"):11,$(t Suspend):12,$(t Restart):13,$(t "Shut down"):14,$(t Cancel):0" \
+            "$(t "Nema Desktop: power options")"
+        case $? in
+            10) exec "$0" lock ;;
+            11) exec "$0" logout --yes ;;
+            12) exec "$0" suspend ;;
+            13) exec "$0" reboot --yes ;;
+            14) exec "$0" poweroff --yes ;;
+        esac
+        ;;
+    *)
+        echo "Usage: nema-power {lock|logout|suspend|reboot|poweroff|menu|profile} [--yes]" >&2
+        exit 2 ;;
+esac

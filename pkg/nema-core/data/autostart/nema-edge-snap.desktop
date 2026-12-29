@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Drag to snap
+Exec=nema-edge-snap
+TryExec=nema-edge-snap
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=edge-snap
+X-Nema-Priority=60
+X-Nema-Phase=2
+X-Nema-Restart=true
+Comment=Drag a window to a screen edge to snap it, with a preview

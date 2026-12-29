@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Default wallpaper
+Exec=nema-wallpaper-default
+TryExec=nema-wallpaper-default
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=wallpaper-default
+X-Nema-Priority=50
+X-Nema-Phase=3
+X-Nema-Restart=false
+Comment=Sets the Nema wallpaper once, at the first login

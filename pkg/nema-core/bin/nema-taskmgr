@@ -1,0 +1,297 @@
+#!/usr/bin/python3
+"""nema-taskmgr: a small task manager (Ctrl+Shift+Esc).
+
+Lists your processes with CPU and memory, refreshed every two seconds. Select one and press
+"End task" (asks it to quit, SIGTERM) or "Force quit" (SIGKILL, asks first). Type in the search box
+to filter; tick "Show processes of all users" to see everyone's (you can only end your own).
+Only one window opens: pressing the shortcut again brings it to the front.
+"""
+import os
+import pwd
+import signal
+import sys
+import time
+
+for _d in (os.environ.get("NEMA_SHARE", ""), "/usr/share/nema-desktop",
+           os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")):
+    if _d and os.path.isfile(os.path.join(_d, "lib", "nema_i18n.py")):
+        sys.path.insert(0, os.path.join(_d, "lib"))
+        break
+try:
+    from nema_i18n import tr as T
+except ImportError:
+    def T(text, *args):
+        return text % args if args else text
+
+CLK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+REFRESH_MS = 2000
+
+
+# ------------------------------------------------------------------ reading /proc ----
+def read_process(proc, pid):
+    """One process as a dict, or None when it vanished or cannot be read."""
+    base = os.path.join(proc, str(pid))
+    try:
+        with open(os.path.join(base, "stat"), encoding="utf-8", errors="replace") as f:
+            stat = f.read()
+        uid = os.stat(base).st_uid
+    except OSError:
+        return None
+    start, end = stat.find("("), stat.rfind(")")  # the name may contain spaces and parentheses
+    if start < 0 or end < start:
+        return None
+    name = stat[start + 1:end]
+    fields = stat[end + 2:].split()
+    try:
+        ticks = int(fields[11]) + int(fields[12])
+        rss = int(fields[21]) * PAGE
+    except (IndexError, ValueError):
+        return None
+    try:
+        with open(os.path.join(base, "cmdline"), "rb") as f:
+            argv0 = f.read().split(b"\0")[0].decode("utf-8", "replace")
+        if len(name) >= 15 and argv0:  # the kernel cuts names at 15 characters
+            name = os.path.basename(argv0) or name
+    except OSError:
+        pass
+    try:
+        user = pwd.getpwuid(uid).pw_name
+    except KeyError:
+        user = str(uid)
+    return {"pid": pid, "name": name, "user": user, "uid": uid, "ticks": ticks, "rss": rss}
+
+
+def read_processes(proc="/proc"):
+    out = {}
+    try:
+        names = os.listdir(proc)
+    except OSError:
+        return out
+    for n in names:
+        if n.isdigit():
+            p = read_process(proc, int(n))
+            if p:
+                out[p["pid"]] = p
+    return out
+
+
+def cpu_percent(prev, cur, seconds):
+    """CPU use of a process between two readings, in percent of one core."""
+    if not prev or seconds <= 0:
+        return 0.0
+    return max(0.0, (cur["ticks"] - prev["ticks"]) / (seconds * CLK) * 100.0)
+
+
+def read_cpu_times(proc="/proc"):
+    """(busy, total) jiffies of the whole machine."""
+    try:
+        with open(os.path.join(proc, "stat")) as f:
+            vals = [int(v) for v in f.readline().split()[1:]]
+    except (OSError, ValueError):
+        return 0, 0
+    idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+    return sum(vals) - idle, sum(vals)
+
+
+def read_memory(proc="/proc"):
+    """(used, total) bytes of memory."""
+    info = {}
+    try:
+        with open(os.path.join(proc, "meminfo")) as f:
+            for line in f:
+                k, _, v = line.partition(":")
+                info[k] = int(v.split()[0]) * 1024
+    except (OSError, ValueError, IndexError):
+        return 0, 0
+    total = info.get("MemTotal", 0)
+    return max(0, total - info.get("MemAvailable", info.get("MemFree", 0))), total
+
+
+def human(nbytes):
+    for unit, size in (("GB", 1 << 30), ("MB", 1 << 20), ("KB", 1 << 10)):
+        if nbytes >= size:
+            return "%.1f %s" % (nbytes / size, unit)
+    return "%d B" % nbytes
+
+
+def terminate(pid, force=False):
+    """End a process. Refuses PID 1 and the task manager itself."""
+    if pid in (1, os.getpid()):
+        raise ValueError(T("This process cannot be ended."))
+    os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
+
+
+# ------------------------------------------------------------------ the window ----
+def main():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, GObject, Gtk, Pango
+
+    me = os.getuid()
+
+    class Window(Gtk.ApplicationWindow):
+        def __init__(self, app):
+            super().__init__(application=app, title=T("Task Manager"))
+            self.set_default_size(780, 540)
+            self.set_icon_name("utilities-system-monitor")
+            self.prev, self.prev_time = {}, time.monotonic()
+            self.prev_cpu = read_cpu_times()
+            self.rows = {}
+            self.cpu_total = 0.0
+
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            box.set_border_width(8)
+            self.add(box)
+            top = Gtk.Box(spacing=8)
+            box.pack_start(top, False, False, 0)
+            self.search = Gtk.SearchEntry(placeholder_text=T("Search"))
+            self.search.connect("search-changed", lambda *_: self.filter.refilter())
+            top.pack_start(self.search, True, True, 0)
+            self.all_users = Gtk.CheckButton(label=T("Show processes of all users"))
+            self.all_users.connect("toggled", lambda *_: self.filter.refilter())
+            top.pack_start(self.all_users, False, False, 0)
+
+            # name, pid, cpu, memory (bytes), user, uid
+            self.store = Gtk.ListStore(str, int, float, GObject.TYPE_INT64, str, int)
+            self.filter = self.store.filter_new()
+            self.filter.set_visible_func(self.visible)
+            self.sorted = Gtk.TreeModelSort(model=self.filter)
+            self.view = Gtk.TreeView(model=self.sorted)
+            self.view.set_search_column(-1)
+            self.view.connect("row-activated", lambda *_: self.end_task(False))
+            self.view.connect("key-press-event", self.on_key)
+            for title, col, render, expand, width in ((T("Name"), 0, None, True, 0), ("PID", 1, None, False, 80),
+                                                      (T("CPU"), 2, self.fmt_cpu, False, 80),
+                                                      (T("Memory"), 3, self.fmt_mem, False, 110),
+                                                      (T("User"), 4, None, False, 110)):
+                cell = Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END)
+                if col in (1, 2, 3):
+                    cell.set_property("xalign", 1.0)
+                column = Gtk.TreeViewColumn(title, cell, text=col)
+                if render:
+                    column.set_cell_data_func(cell, render, col)
+                column.set_sort_column_id(col)
+                column.set_resizable(True)
+                column.set_expand(expand)
+                if width:
+                    column.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
+                    column.set_fixed_width(width)
+                else:
+                    cell.set_property("width-chars", 20)
+                self.view.append_column(column)
+            self.sorted.set_sort_column_id(2, Gtk.SortType.DESCENDING)
+            scroll = Gtk.ScrolledWindow()
+            scroll.add(self.view)
+            box.pack_start(scroll, True, True, 0)
+
+            bottom = Gtk.Box(spacing=8)
+            box.pack_start(bottom, False, False, 0)
+            self.status = Gtk.Label(xalign=0)
+            bottom.pack_start(self.status, True, True, 0)
+            force = Gtk.Button(label=T("Force quit"))
+            force.connect("clicked", lambda *_: self.end_task(True))
+            bottom.pack_end(force, False, False, 0)
+            end = Gtk.Button(label=T("End task"))
+            end.get_style_context().add_class("suggested-action")
+            end.connect("clicked", lambda *_: self.end_task(False))
+            bottom.pack_end(end, False, False, 0)
+
+            self.refresh()
+            GLib.timeout_add(REFRESH_MS, self.refresh)
+            self.show_all()
+
+        @staticmethod
+        def fmt_cpu(_col, cell, model, it, col):
+            cell.set_property("text", "%.0f%%" % model.get_value(it, col))
+
+        @staticmethod
+        def fmt_mem(_col, cell, model, it, col):
+            cell.set_property("text", human(model.get_value(it, col)))
+
+        def visible(self, model, it, _data=None):
+            if not self.all_users.get_active() and model.get_value(it, 5) != me:
+                return False
+            needle = self.search.get_text().strip().lower()
+            return not needle or needle in model.get_value(it, 0).lower() or needle == str(model.get_value(it, 1))
+
+        def refresh(self):
+            now = time.monotonic()
+            cur = read_processes()
+            seconds = now - self.prev_time
+            for pid, p in cur.items():
+                cpu = cpu_percent(self.prev.get(pid), p, seconds)
+                values = [p["name"], pid, cpu, p["rss"], p["user"], p["uid"]]
+                if pid in self.rows:
+                    it = self.rows[pid]
+                    for col, v in enumerate(values):
+                        if self.store.get_value(it, col) != v:
+                            self.store.set_value(it, col, v)
+                else:
+                    self.rows[pid] = self.store.append(values)
+            for pid in [k for k in self.rows if k not in cur]:
+                self.store.remove(self.rows.pop(pid))
+            self.prev, self.prev_time = cur, now
+            busy, total = read_cpu_times()
+            db, dt = busy - self.prev_cpu[0], total - self.prev_cpu[1]
+            self.cpu_total = 100.0 * db / dt if dt > 0 else self.cpu_total
+            self.prev_cpu = (busy, total)
+            used, mem_total = read_memory()
+            self.status.set_text(T("CPU %s  ·  Memory %s of %s  ·  %s processes", "%.0f%%" % self.cpu_total,
+                                   human(used), human(mem_total), str(len(cur))))
+            return True
+
+        def selected(self):
+            model, it = self.view.get_selection().get_selected()
+            return (model.get_value(it, 1), model.get_value(it, 0)) if it else (None, None)
+
+        def on_key(self, _widget, event):
+            from gi.repository import Gdk
+            if event.keyval == Gdk.KEY_Delete:
+                self.end_task(bool(event.state & Gdk.ModifierType.SHIFT_MASK))
+                return True
+            return False
+
+        def end_task(self, force):
+            pid, name = self.selected()
+            if pid is None:
+                return
+            if force:
+                dialog = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.WARNING,
+                                           buttons=Gtk.ButtonsType.CANCEL,
+                                           text=T("Force quit %s?", name),
+                                           secondary_text=T("Unsaved data in it is lost."))
+                dialog.add_button(T("Force quit"), Gtk.ResponseType.OK)
+                answer = dialog.run()
+                dialog.destroy()
+                if answer != Gtk.ResponseType.OK:
+                    return
+            try:
+                terminate(pid, force)
+            except (ValueError, OSError) as exc:
+                dialog = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.ERROR,
+                                           buttons=Gtk.ButtonsType.CLOSE,
+                                           text=T("Cannot end this process: %s", str(exc)))
+                dialog.run()
+                dialog.destroy()
+                return
+            GLib.timeout_add(400, self.refresh)
+
+    class App(Gtk.Application):
+        def __init__(self):
+            super().__init__(application_id="org.nema.TaskManager")
+            self.window = None
+
+        def do_activate(self):
+            if self.window is None:
+                self.window = Window(self)
+            self.window.present()
+
+    return App().run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        sys.exit(0)
+    sys.exit(main())

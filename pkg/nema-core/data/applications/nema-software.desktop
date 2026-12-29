@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Software
+Name[ar]=مركز البرامج
+Exec=nema-settings --page software
+TryExec=nema-software
+Icon=system-software-install
+Categories=Settings;System;

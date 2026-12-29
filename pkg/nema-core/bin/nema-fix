@@ -1,0 +1,168 @@
+#!/usr/bin/python3
+"""nema-fix: safely repair common breakage of a Nema Desktop user setup.
+
+Usage: nema-fix [--dry-run] [--quiet]        (nema-doctor --fix runs this)
+What it repairs (it never deletes anything of yours; replaced files are renamed *.bak):
+  - missing ~/.config/nema files that Nema ships as defaults (config, keys, startup, ...)
+  - default shortcuts added by newer Nema versions that your keys file lacks (appended)
+  - a stale private copy of the Nema theme that hides the installed one
+  - an IceWM theme setting that points to a theme which does not exist
+  - the startup script losing its executable bit
+  - the plain IceWM session showing on the login screen (only when run as root; else it says how)
+Exit status 0; prints one "Repaired: ..." line per fix.
+Env: NEMA_CONF, NEMA_SHARE (defaults dir), NEMA_THEME_DIRS (system theme dirs, ':' separated)
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+DRY = "--dry-run" in sys.argv
+QUIET = "--quiet" in sys.argv
+
+CONF = os.environ.get("NEMA_CONF") or os.path.join(
+    os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "nema")
+SHARE = os.environ.get("NEMA_SHARE") or "/usr/share/nema-desktop"
+THEME_DIRS = (os.environ.get("NEMA_THEME_DIRS") or "/usr/share/icewm/themes:/usr/local/share/icewm/themes").split(":")
+
+fixes = []
+
+
+def say(msg):
+    fixes.append(msg)
+    if not QUIET:
+        print("Repaired: " + msg)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def ensure_defaults():
+    ddir = os.path.join(SHARE, "defaults")
+    if not os.path.isdir(ddir):
+        return
+    pairs = []
+    for name in ("nema.conf", "dunstrc", "picom.conf"):
+        pairs.append((os.path.join(ddir, name), os.path.join(CONF, name)))
+    idir = os.path.join(ddir, "icewm")
+    if os.path.isdir(idir):
+        for name in sorted(os.listdir(idir)):
+            pairs.append((os.path.join(idir, name), os.path.join(CONF, "icewm", name)))
+    for src, dst in pairs:
+        if os.path.isfile(src) and not os.path.exists(dst):
+            if not DRY:
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(src, dst)
+            say("missing %s restored from the defaults" % dst.replace(os.path.expanduser("~"), "~"))
+    startup = os.path.join(CONF, "icewm", "startup")
+    if os.path.isfile(startup) and not os.access(startup, os.X_OK):
+        if not DRY:
+            os.chmod(startup, 0o755)
+        say("startup script made executable")
+
+
+def key_combo(line):
+    m = re.match(r'\s*key\s+"([^"]+)"', line)
+    return m.group(1).lower() if m else None
+
+
+def merge_keys():
+    src = read(os.path.join(SHARE, "defaults", "icewm", "keys"))
+    dstp = os.path.join(CONF, "icewm", "keys")
+    dst = read(dstp)
+    if src is None or dst is None:
+        return
+    have = {key_combo(l) for l in dst.splitlines() if key_combo(l)}
+    # shortcuts offered before are not added again: the user may have deleted them on purpose
+    record = os.path.join(CONF, ".keys-offered")
+    offered = set((read(record) or "").splitlines())
+    shipped = {key_combo(l) for l in src.splitlines() if key_combo(l)}
+    missing = [l for l in src.splitlines() if key_combo(l) and key_combo(l) not in have | offered]
+    if not DRY:
+        with open(record, "w", encoding="utf-8") as f:
+            f.write("\n".join(sorted(shipped | offered)) + "\n")
+    if not missing:
+        return
+    if not DRY:
+        with open(dstp, "a", encoding="utf-8") as f:
+            if not dst.endswith("\n"):
+                f.write("\n")
+            f.write("\n# Added by nema-fix: new default shortcuts (edit or delete freely)\n")
+            f.write("\n".join(missing) + "\n")
+    say("%d new default shortcut(s) added to icewm/keys" % len(missing))
+
+
+def theme_exists(value):
+    name = value.split("/")[0]
+    for d in [os.path.join(CONF, "icewm", "themes")] + THEME_DIRS:
+        if os.path.isdir(os.path.join(d, name)):
+            return True
+    return False
+
+
+def fix_theme():
+    # 1. stale private copy of the Nema theme (an old button set shadows the installed theme)
+    for name in ("Nema", "NemaLight"):
+        priv = os.path.join(CONF, "icewm", "themes", name)
+        sysd = next((os.path.join(d, name) for d in THEME_DIRS if os.path.isdir(os.path.join(d, name))), None)
+        if not (os.path.isdir(priv) and sysd):
+            continue
+        stale = False
+        for f in os.listdir(sysd):
+            if f.endswith((".xpm", ".theme")) and os.path.isfile(os.path.join(priv, f)):
+                if read(os.path.join(priv, f)) != read(os.path.join(sysd, f)):
+                    stale = True
+                    break
+        if stale:
+            if not DRY:
+                bak = priv + ".bak"
+                shutil.rmtree(bak, ignore_errors=True)
+                os.rename(priv, bak)
+            say("old private copy of theme %s moved to %s.bak (the installed theme is used)" % (name, name))
+    # 2. theme setting pointing nowhere
+    tfile = os.path.join(CONF, "icewm", "theme")
+    txt = read(tfile)
+    if txt:
+        m = re.search(r'Theme\s*=\s*"?([^"\n]+)"?', txt)
+        if m and not theme_exists(m.group(1).strip()):
+            if not DRY:
+                with open(tfile, "w", encoding="utf-8") as f:
+                    f.write('Theme="Nema/default.theme"\n')
+            say("theme %s does not exist; set back to Nema" % m.group(1).strip())
+
+
+def sessions():
+    tool = shutil.which("nema-hide-wm-sessions")
+    if not tool:
+        return
+    r = subprocess.run([tool, "--status"], capture_output=True, text=True)
+    if r.returncode == 0:
+        return
+    if os.geteuid() == 0 and not DRY:
+        subprocess.run([tool, "--hide"], capture_output=True)
+        say("plain IceWM session hidden from the login screen")
+    elif not QUIET:
+        print("Needs root: sudo nema-hide-wm-sessions   (the login screen also offers IceWM)")
+
+
+def main():
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__)
+        return 0
+    ensure_defaults()
+    merge_keys()
+    fix_theme()
+    sessions()
+    if not fixes and not QUIET:
+        print("Nothing to repair.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

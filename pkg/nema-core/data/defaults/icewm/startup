@@ -1,0 +1,44 @@
+#!/bin/sh
+# Nema Desktop: per-user startup script, run by icewm-session.
+#
+# It starts nothing by name. Every part of the desktop is a component, a standard XDG
+# autostart file, and nema-autostart starts the installed ones and keeps them running:
+# install a package that ships a component and it starts with the next login.
+#   nema-autostart --list      what starts, and why something does not
+#   nema-autostart --status    what is running
+# To switch parts off, set NEMA_DISABLE in ~/.config/nema/nema.conf.
+# Your own scripts can go into ~/.config/nema/autostart.d/.
+
+set -u
+
+NEMA_CONF="${NEMA_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/nema}"
+NEMA_CACHE="${NEMA_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nema}"
+NEMA_SHARE="${NEMA_SHARE:-/usr/share/nema-desktop}"
+mkdir -p "$NEMA_CACHE" 2>/dev/null
+LOG="$NEMA_CACHE/apps.log"
+log() { printf '%s startup: %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
+
+NEMA_AUTOSTART=1
+# shellcheck disable=SC1091
+if [ -r "$NEMA_SHARE/nema-env.sh" ]; then
+    . "$NEMA_SHARE/nema-env.sh"
+    nema_load_config "$NEMA_CONF"
+fi
+
+log "--- Nema startup ---"
+if [ "$NEMA_AUTOSTART" = 0 ]; then
+    log "components are switched off (NEMA_AUTOSTART=0)"
+elif command -v nema-autostart >/dev/null 2>&1; then
+    nema-autostart --supervise >>"$LOG" 2>&1 &
+else
+    log "nema-autostart is not installed: no component was started"
+fi
+
+for script in "$NEMA_CONF"/autostart.d/*; do
+    if [ -f "$script" ] && [ -x "$script" ]; then
+        log "autostart.d: $script"
+        "$script" >>"$LOG" 2>&1 &
+    fi
+done
+
+exit 0

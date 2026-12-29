@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Power button opens the Nema menu
+Exec=systemd-inhibit --what=handle-power-key --who=Nema --why=menu --mode=block sleep infinity
+TryExec=systemd-inhibit
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=power-key
+X-Nema-Priority=10
+X-Nema-Phase=3
+X-Nema-Restart=true

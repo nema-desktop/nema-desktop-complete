@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""nema-software: find, install, remove and update programs (pacman, apt, dnf).  [--socket ID] embeds it."""
+import os
+import re
+import subprocess
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..", "data", "lib"), os.path.join(HERE, "..", "share", "nema-desktop", "lib"),
+                "/usr/share/nema-desktop/lib"]
+import nema_distro  # noqa: E402
+
+AR = os.environ.get("LANG", "").startswith("ar")
+PACKAGE = re.compile(r"[A-Za-z0-9@_+][A-Za-z0-9@._+-]*")
+# removing one of these, even as a dependency, can leave the computer unusable
+PROTECTED = {"base", "bash", "coreutils", "glibc", "pacman", "sudo", "systemd", "polkit", "linux", "linux-lts",
+             "linux-zen", "linux-hardened", "nema", "icewm", "xorg-server", "lightdm", "networkmanager",
+             # Debian, Ubuntu
+             "apt", "dpkg", "libc6", "login", "polkitd", "xserver-xorg-core", "network-manager", "ubuntu-minimal",
+             # Fedora
+             "dnf", "dnf5", "rpm", "kernel", "kernel-core", "NetworkManager", "xorg-x11-server-Xorg"}
+# the same program under another name; names that do not exist are simply not listed
+OTHER_NAMES = {"apt": {"libreoffice-fresh": ("libreoffice",), "libreoffice-fresh-ar": ("libreoffice-l10n-ar",),
+                       "firefox": ("firefox", "firefox-esr")},
+               "dnf": {"libreoffice-fresh": ("libreoffice",), "libreoffice-fresh-ar": ("libreoffice-langpack-ar",)}}
+FEATURED = (
+    ("الإنترنت", "Internet", ("firefox", "chromium", "thunderbird", "telegram-desktop", "qbittorrent")),
+    ("المكتب", "Office", ("libreoffice-fresh", "libreoffice-fresh-ar", "zathura", "xournalpp")),
+    ("الصور والفيديو", "Media", ("vlc", "mpv", "gimp", "inkscape", "obs-studio", "audacity")),
+    ("أدوات", "Tools", ("geany", "gparted", "timeshift", "keepassxc", "htop")),
+)
+
+
+def t(ar, en):
+    return ar if AR else en
+
+
+def parse_search(text):
+    """`pacman -Ss` output -> [(name, version, installed, description)]"""
+    found = []
+    for line in text.splitlines():
+        if line[:1].isspace():
+            if found:
+                found[-1][3] = line.strip()
+            continue
+        parts = line.split()
+        if len(parts) >= 2 and "/" in parts[0]:
+            found.append([parts[0].split("/", 1)[1], parts[1], "[installed" in line, ""])
+    return [tuple(x) for x in found]
+
+
+def command(action, name=None, pm=None):
+    """The root command of an action. A single package is never installed with a partial sync (-Sy)."""
+    pm = pm or nema_distro.manager()
+    if action == "update":
+        return nema_distro.update_command(pm)
+    if not PACKAGE.fullmatch(name or ""):
+        raise ValueError("bad package name")
+    if pm == "apt":
+        # --no-remove: installing must never remove something else without asking
+        flags = {"install": ["install", "--no-remove"], "remove": ["remove"]}[action]
+        return ["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", *flags, "-y", "--", name]
+    if pm == "dnf":
+        return ["pkexec", "dnf", action, "-y", "--", name]
+    flags = {"install": ["-S", "--needed"], "remove": ["-Rs"]}[action]
+    return ["pkexec", "pacman", *flags, "--noconfirm", "--", name]
+
+
+def preview(action, name, pm=None):
+    """The same operation, only listing the packages it would touch (no root, no change)."""
+    pm = pm or nema_distro.manager()
+    argv = command(action, name, pm)
+    if pm == "dnf":
+        # dnf only resolves as root; --assumeno prints the plan and changes nothing
+        return ["pkexec", "dnf", action, "--assumeno", "--", name]
+    if pm == "apt":
+        return ["apt-get", "-s", *argv[argv.index("apt-get") + 1:-3], "--", name]
+    argv = argv[1:]
+    argv.remove("--noconfirm")
+    return argv[:-2] + ["--print", "--print-format", "%n"] + argv[-2:]
+
+
+def planned(text, pm):
+    """The package names in the output of preview()."""
+    if pm == "dnf":
+        # the rows of dnf's table: " name  arch  version  repository  size"
+        return re.findall(r"^ +([A-Za-z0-9@._+-]+) +(?:x86_64|aarch64|i686|noarch) +\S+", text, re.M)
+    if pm != "apt":
+        return text.split()
+    return [w[1].split(":")[0] for w in map(str.split, text.splitlines()) if w[:1] in (["Inst"], ["Remv"])]
+
+
+def blocked(action, packages):
+    if action != "remove":
+        return []
+    return sorted(p for p in packages if p in PROTECTED or p.startswith(("linux-image", "linux-modules")))
+
+
+def parse_table(text, installed):
+    """"name<TAB>version<TAB>description" lines; installed maps name -> version."""
+    found = {}
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0]:
+            found[parts[0]] = (parts[0], parts[1], parts[0] in installed, parts[2])
+    return list(found.values())
+
+
+def installed_packages(pm, run):
+    if pm == "apt":
+        text = run(["dpkg-query", "-W", "-f=${db:Status-Abbrev}\t${Package}\t${Version}\t${binary:Summary}\n"])[1]
+        text = "\n".join(line.split("\t", 1)[1] for line in text.splitlines() if line.startswith("ii"))
+    else:
+        text = run(["rpm", "-qa", "--qf", "%{NAME}\t%{EVR}\t%{SUMMARY}\n"])[1]
+    names = {line.split("\t")[0] for line in text.splitlines()}
+    return parse_table(text, names)
+
+
+def find(kind, value, pm, run):
+    """[(name, version, installed, description)] for "search", "installed" or "featured"."""
+    if kind == "featured":
+        other = OTHER_NAMES.get(pm, {})
+        value = [n for name in value for n in other.get(name, (name,))]
+    if pm == "pacman":
+        query = {"search": lambda: ["--", re.escape(value)], "installed": lambda: [],
+                 "featured": lambda: ["^(%s)$" % "|".join(map(re.escape, value))]}[kind]()
+        found = parse_search(run(["pacman", "-Ss", *query])[1])
+    else:
+        have = installed_packages(pm, run)
+        if kind == "installed":
+            return sorted(have)
+        versions = {p[0]: p[1] for p in have}
+        if pm == "apt":
+            query = ["--", re.escape(value)] if kind == "search" else \
+                ["--names-only", "^(%s)$" % "|".join(map(re.escape, value))]
+            found = []
+            for line in run(["apt-cache", "search", *query])[1].splitlines():
+                name, _, description = line.partition(" - ")
+                found.append((name, versions.get(name, ""), name in versions, description))
+        else:
+            names = ["*%s*" % re.sub(r"[^A-Za-z0-9@._+-]", "", value)] if kind == "search" else value
+            text = run(["dnf", "-q", "repoquery", "--latest-limit=1", "--qf",
+                        "%{name}\t%{evr}\t%{summary}\n", *names])[1]
+            found = parse_table(text, versions)
+    if kind == "installed":
+        return [p for p in found if p[2]]
+    return [p for p in found if kind == "search" or p[0] in value]
+
+
+def output(argv):
+    """(exit status, stdout, stderr) in the C locale, so that it can be parsed."""
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=180, env=dict(os.environ, LC_ALL="C"))
+        return r.returncode, r.stdout, r.stderr
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 127, "", str(exc)
+
+
+def main():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    if "--socket" in sys.argv:
+        win = Gtk.Plug.new(int(sys.argv[sys.argv.index("--socket") + 1]))
+    else:
+        win = Gtk.Window(title=t("مركز البرامج", "Software"), default_width=750, default_height=550)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=12)
+    win.add(box)
+    search = Gtk.SearchEntry(placeholder_text=t("ابحث عن برنامج ثم اضغط Enter", "Search for a program, then press Enter"))
+    box.pack_start(search, False, False, 0)
+    bar = Gtk.Box(spacing=6)
+    box.pack_start(bar, False, False, 0)
+    listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+    scroll = Gtk.ScrolledWindow()
+    scroll.add(listing)
+    box.pack_start(scroll, True, True, 0)
+    status = Gtk.Label(xalign=0, wrap=True, selectable=True)
+    box.pack_start(status, False, False, 0)
+    state = {"busy": False, "query": None}
+    pm = nema_distro.manager()
+
+    def background(work, done):
+        threading.Thread(target=lambda: GLib.idle_add(done, work()), daemon=True).start()
+
+    def question(text):
+        d = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.OK_CANCEL, text=text)
+        ok = d.run() == Gtk.ResponseType.OK
+        d.destroy()
+        return ok
+
+    def transaction(argv):
+        """Output goes to a file, not a pipe: closing this window must not stop pacman half way."""
+        cache = os.path.join(os.path.expanduser("~"), ".cache", "nema")
+        os.makedirs(cache, exist_ok=True)
+        path = os.path.join(cache, "software.log")
+        try:
+            with open(path, "w") as log:
+                process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                           start_new_session=True, env=dict(os.environ, LC_ALL="C"))
+        except OSError as exc:
+            state["busy"] = False
+            status.set_text(str(exc))
+            return
+
+        def poll():
+            with open(path, errors="replace") as f:
+                tail = f.read()[-600:]
+            status.set_text(tail or t("جارٍ العمل…", "Working…"))
+            if process.poll() is None:
+                return True
+            state["busy"] = False
+            status.set_text((t("تم", "Done") if process.returncode == 0 else t("فشلت العملية", "Failed")) + "\n" + tail)
+            if state["query"]:
+                show(state["query"])
+            return False
+
+        GLib.timeout_add(500, poll)
+
+    def change(action, name):
+        if state["busy"]:
+            return
+        state["busy"] = True
+        status.set_text(t("جارٍ الفحص…", "Checking…"))
+
+        def done(result):
+            code, out, err = result
+            names = planned(out, pm)
+            if pm == "dnf" and name in names:
+                code = 0            # --assumeno always ends with status 1
+            elif pm == "dnf":
+                code, err = 1, err or out[-300:]    # plan not understood: do nothing
+            if code or blocked(action, names):
+                state["busy"] = False
+                status.set_text(err or t("لا يمكن حذف مكونات أساسية: ", "Essential parts cannot be removed: ")
+                                + " ".join(blocked(action, names)))
+            elif question((t("تثبيت", "Install") if action == "install" else t("حذف", "Remove"))
+                          + ":\n" + "\n".join(names[:25]) + ("\n… %d" % len(names) if len(names) > 25 else "")):
+                transaction(command(action, name, pm))
+            else:
+                state["busy"] = False
+                status.set_text("")
+
+        background(lambda: output(preview(action, name, pm)), done)
+
+    def fill(packages):
+        for row in listing.get_children():
+            row.destroy()
+        for name, version, installed, description in packages[:150]:
+            line = Gtk.Box(spacing=8, margin=6)
+            text = Gtk.Label(label="%s  %s\n%s" % (name, version, description), xalign=0, wrap=True)
+            line.pack_start(text, True, True, 0)
+            b = Gtk.Button(label=t("حذف", "Remove") if installed else t("تثبيت", "Install"), valign=Gtk.Align.CENTER)
+            b.connect("clicked", lambda _b, a="remove" if installed else "install", n=name: change(a, n))
+            line.pack_end(b, False, False, 0)
+            listing.add(line)
+        listing.show_all()
+        status.set_text("" if packages else t("لا توجد نتائج", "No results"))
+
+    def show(query):
+        state["query"] = query
+        kind, value = query
+
+        def work():
+            return find(kind, value, pm, output)
+
+        def done(packages):
+            if state["query"] == query:
+                fill(packages)
+
+        status.set_text(t("جارٍ التحميل…", "Loading…"))
+        background(work, done)
+
+    def updates():
+        def done(result):
+            code, lines, err = result
+            if code == 2:
+                status.set_text(t("النظام محدث", "The system is up to date"))
+            elif code:
+                status.set_text(err or t("تعذر البحث عن تحديثات", "Could not check for updates"))
+            elif not state["busy"] and question(t("تحديث النظام؟", "Update the system?") + "\n" + "\n".join(lines[:25])):
+                try:
+                    subprocess.Popen(command("update", pm=pm), start_new_session=True)
+                    status.set_text(t("أكمل التحديث في نافذة الطرفية", "Finish the update in the terminal window"))
+                except OSError as exc:
+                    status.set_text(str(exc))
+
+        status.set_text(t("جارٍ البحث عن تحديثات…", "Looking for updates…"))
+        background(lambda: nema_distro.pending_updates(output, pm), done)
+
+    def button(label, callback):
+        b = Gtk.Button(label=label)
+        b.connect("clicked", lambda *_: callback())
+        bar.pack_start(b, False, False, 0)
+
+    for ar, en, names in FEATURED:
+        button(t(ar, en), lambda n=names: show(("featured", n)))
+    button(t("المثبّت", "Installed"), lambda: show(("installed", None)))
+    button(t("التحديثات", "Updates"), updates)
+    search.connect("activate", lambda e: e.get_text().strip() and show(("search", e.get_text().strip())))
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    show(("featured", FEATURED[0][2]))
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

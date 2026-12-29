@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mount removable drives
+Exec=nema-automount
+TryExec=nema-automount
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=automount
+X-Nema-Priority=10
+X-Nema-Phase=3
+X-Nema-Restart=true
