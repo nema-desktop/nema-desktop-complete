@@ -43,13 +43,6 @@ optdepends=(
     'orca: screen reader'
     'onboard: on-screen keyboard'
     'fcitx5: input methods'
-    'hel-recorder: screen recording (nema-record runs hsr)'
-    'helufw: firewall settings'
-    'timeshift: system snapshots'
-    'rofimoji: emoji picker'
-    'rofi: window for the emoji picker'
-    'noto-fonts-emoji: emoji font'
-    'mcorners: hot corners'
 )
 install=nema-desktop.install
 

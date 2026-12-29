@@ -8,7 +8,11 @@
  * conflict is first moved to the trash, so undoing the replace brings it back. Running an
  * undo records the opposite steps, which is what redo runs. Steps that fail or are
  * cancelled stay on the stack they came from. */
+#define _GNU_SOURCE   /* syncfs */
 #include "nema-files.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #define POLICY_ASK (-2)
 #define UNDO_MAX   20
@@ -406,6 +410,43 @@ static void on_progress(goffset cur, goffset total, gpointer data)
 
 /* Copies or moves src to dst (dst is the final name, not a folder).
  * inside_new: dst lies in a folder this operation created, so undoing the folder is enough. */
+/* Wait until the data is really on the disk: a file (whole_fs = FALSE) or everything on the
+ * filesystem that holds f. Places with no local path (some network shares) are left to GVfs. */
+static gboolean flush_to_disk(GFile *f, gboolean whole_fs, GError **error)
+{
+    char *path = g_file_get_path(f);
+    if (!path)
+        return TRUE;
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    int failed = fd < 0 ? (errno == ELOOP || errno == EACCES ? 0 : errno) : 0;
+    if (fd >= 0) {
+        if ((whole_fs ? syncfs(fd) : fsync(fd)) != 0)
+            failed = errno;
+        close(fd);
+    }
+    g_free(path);
+    if (!failed)
+        return TRUE;
+    g_set_error(error, G_IO_ERROR, g_io_error_from_errno(failed), "%s", g_strerror(failed));
+    return FALSE;
+}
+
+/* A move to another disk deletes the source only after the copy is on that disk. */
+static gboolean move_file(Op *op, GFile *src, GFile *dst, GFileCopyFlags fl, Prog *prog, GError **error)
+{
+    GError *e = NULL;
+    if (g_file_move(src, dst, fl | G_FILE_COPY_NO_FALLBACK_FOR_MOVE, op->cancel, on_progress, prog, &e))
+        return TRUE;
+    if (!g_error_matches(e, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED)) {
+        g_propagate_error(error, e);
+        return FALSE;
+    }
+    g_clear_error(&e);
+    return g_file_copy(src, dst, fl, op->cancel, on_progress, prog, error)
+        && flush_to_disk(dst, FALSE, error)
+        && g_file_delete(src, op->cancel, error);
+}
+
 static gboolean transfer_item(Op *op, GFile *src, GFile *dst, gboolean move, gboolean inside_new, GError **error)
 {
     if (g_cancellable_set_error_if_cancelled(op->cancel, error))
@@ -462,7 +503,7 @@ static gboolean transfer_item(Op *op, GFile *src, GFile *dst, gboolean move, gbo
         GFileCopyFlags fl = G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_ALL_METADATA
                           | (overwrite ? G_FILE_COPY_OVERWRITE : 0);
         Prog prog = { op, 0 };
-        gboolean ok = move ? g_file_move(src, dst, fl, op->cancel, on_progress, &prog, error)
+        gboolean ok = move ? move_file(op, src, dst, fl, &prog, error)
                            : g_file_copy(src, dst, fl, op->cancel, on_progress, &prog, error);
         if (ok && !overwrite) {
             if (move)
@@ -769,6 +810,12 @@ static void worker(GTask *task, gpointer source, gpointer data, GCancellable *ca
         /* the steps that are kept are no longer owned by undo_run */
         for (GList *k = op->left; k; k = k->next)
             op->undo_run = g_list_remove(op->undo_run, k->data);
+    }
+    if (op->kind == NF_COPY || op->kind == NF_MOVE) {
+        GError *error = NULL;   /* the progress window stays until the data is on the disk */
+        if (!flush_to_disk(op->dest, TRUE, &error))
+            g_string_append_printf(errors, "%s\n", error->message);
+        g_clear_error(&error);
     }
     resolve_restores(op->undo, op->cancel);
     if (failed > 8)

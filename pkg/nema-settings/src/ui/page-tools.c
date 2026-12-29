@@ -31,7 +31,5 @@ static GtkWidget *tool_page(const char *id, const char *program) {
 GtkWidget *nema_page_users(NemaCore *core) { return tool_page("users", "nema-users"); }
 GtkWidget *nema_page_software(NemaCore *core) { return tool_page("software", "nema-software"); }
 GtkWidget *nema_page_power(NemaCore *core) { return tool_page("power", "nema-control"); }
-GtkWidget *nema_page_firewall(NemaCore *core) { return tool_page("firewall", "nema-firewall"); }
-GtkWidget *nema_page_snapshots(NemaCore *core) { return tool_page("snapshots", "nema-backup"); }
 GtkWidget *nema_page_corners(NemaCore *core) { return tool_page("corners", "nema-hotcorners"); }
 GtkWidget *nema_page_a11y(NemaCore *core) { return tool_page("a11y", "nema-a11y"); }

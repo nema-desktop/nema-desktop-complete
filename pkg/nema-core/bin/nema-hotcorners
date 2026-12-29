@@ -1,88 +1,84 @@
 #!/usr/bin/env python3
-"""nema-hotcorners: choose a command for each screen corner (run by mcorners).
-[--socket ID] embeds it in Nema Settings.  --start applies the saved corners."""
-import json
-import os
-import shutil
-import subprocess
-import sys
+"""nema-hotcorners: run an action when the pointer reaches a screen corner.  [--socket ID | --daemon]"""
+import fcntl, json, os, shutil, subprocess, sys
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
 
-CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
-                    "nema", "hotcorners.json")
-CORNERS = (("tl", "أعلى اليسار", "Top left"), ("tr", "أعلى اليمين", "Top right"),
-           ("bl", "أسفل اليسار", "Bottom left"), ("br", "أسفل اليمين", "Bottom right"))
+CONF = os.path.join(GLib.get_user_config_dir(), "nema", "hotcorners.json")
 AR = os.environ.get("LANG", "").startswith("ar")
-
+CORNERS = [("tl", "أعلى الشمال", "Top left"), ("tr", "أعلى اليمين", "Top right"),
+           ("bl", "أسفل الشمال", "Bottom left"), ("br", "أسفل اليمين", "Bottom right")]
+ACTIONS = [("", "بدون", "Nothing", None),
+           ("menu", "قائمة ابدأ", "Start menu", ["nema-start"]),
+           ("desktop", "إظهار سطح المكتب", "Show desktop", ["wmctrl", "-k", "on"]),
+           ("lock", "قفل الشاشة", "Lock screen", ["nema-lock"]),
+           ("shot", "لقطة شاشة", "Screenshot", ["nema-screenshot"]),
+           ("record", "تصوير فيديو", "Record screen", ["hsr"]),
+           ("emoji", "إيموجي", "Emoji", ["rofimoji"]),
+           ("tasks", "مدير المهام", "Task manager", ["nema-taskmgr"])]
 
 def load():
     try:
-        with open(CONF, encoding="utf-8") as f:
+        with open(CONF) as f:
             data = json.load(f)
-        return {k: str(v) for k, v in data.items()}
-    except (OSError, ValueError, AttributeError):
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
         return {}
 
-
-def arguments(corners):
-    return [a for key, _ar, _en in CORNERS if corners.get(key) for a in ("-" + key, corners[key])]
-
-
-def apply(corners):
-    """Restart mcorners with these corners. False when it is not installed."""
-    if not shutil.which("mcorners"):
-        return False
-    subprocess.run(["mcorners", "--stop"], check=False)
-    if arguments(corners):
-        subprocess.Popen(["mcorners"] + arguments(corners), start_new_session=True)
-    return True
-
-
-def main():
-    if "--start" in sys.argv:
-        args = arguments(load())
-        if args and shutil.which("mcorners"):
-            os.execvp("mcorners", ["mcorners"] + args)
+def daemon():
+    lock = open(os.path.join(GLib.get_user_runtime_dir(), "nema-hotcorners.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
         return
-    import gi
-    gi.require_version("Gtk", "3.0")
-    from gi.repository import Gtk
+    display = Gdk.Display.get_default()
+    state = {"corner": None}
 
+    def poll():
+        _, x, y = display.get_default_seat().get_pointer().get_position()
+        g = display.get_monitor_at_point(x, y).get_geometry()
+        h = "l" if x <= g.x + 1 else "r" if x >= g.x + g.width - 2 else ""
+        v = "t" if y <= g.y + 1 else "b" if y >= g.y + g.height - 2 else ""
+        corner = v + h if v and h else None
+        if corner and corner != state["corner"]:
+            chosen = load().get(corner, "")
+            cmd = next((a[3] for a in ACTIONS if a[0] == chosen), None)
+            if cmd and shutil.which(cmd[0]):
+                subprocess.Popen(cmd, start_new_session=True)
+        state["corner"] = corner
+        return True
+
+    GLib.timeout_add(150, poll)
+    GLib.MainLoop().run()
+
+def window():
     if "--socket" in sys.argv:
         win = Gtk.Plug.new(int(sys.argv[sys.argv.index("--socket") + 1]))
     else:
         win = Gtk.Window(title="الزوايا النشطة" if AR else "Hot corners")
-    win.set_border_width(16)
-    grid = Gtk.Grid(column_spacing=12, row_spacing=8)
-    saved, entries = load(), {}
+    grid = Gtk.Grid(row_spacing=12, column_spacing=12, margin=24)
+    conf = load()
+
+    def changed(box, corner):
+        conf[corner] = box.get_active_id()
+        os.makedirs(os.path.dirname(CONF), exist_ok=True)
+        with open(CONF, "w") as f:
+            json.dump(conf, f)
+
     for row, (key, ar, en) in enumerate(CORNERS):
+        box = Gtk.ComboBoxText()
+        for a in ACTIONS:
+            box.append(a[0], a[1] if AR else a[2])
+        box.set_active_id(conf.get(key, ""))
+        box.connect("changed", changed, key)
         grid.attach(Gtk.Label(label=ar if AR else en, xalign=0), 0, row, 1, 1)
-        entries[key] = Gtk.Entry(text=saved.get(key, ""), hexpand=True)
-        grid.attach(entries[key], 1, row, 1, 1)
-    status = Gtk.Label(xalign=0)
-
-    def save(_button):
-        corners = {k: e.get_text().strip() for k, e in entries.items()}
-        try:
-            os.makedirs(os.path.dirname(CONF), exist_ok=True)
-            with open(CONF, "w", encoding="utf-8") as f:
-                json.dump(corners, f)
-        except OSError as exc:
-            status.set_text(str(exc))
-            return
-        if apply(corners):
-            status.set_text("تم الحفظ" if AR else "Saved")
-        else:
-            status.set_text("mcorners غير مثبت" if AR else "mcorners is not installed")
-
-    button = Gtk.Button(label="حفظ وتطبيق" if AR else "Save and apply")
-    button.connect("clicked", save)
-    grid.attach(button, 1, len(CORNERS), 1, 1)
-    grid.attach(status, 0, len(CORNERS) + 1, 2, 1)
+        grid.attach(box, 1, row, 1, 1)
     win.add(grid)
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
+    subprocess.Popen([os.path.abspath(__file__), "--daemon"], start_new_session=True)
     Gtk.main()
 
-
-if __name__ == "__main__":
-    main()
+daemon() if "--daemon" in sys.argv else window()

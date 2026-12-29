@@ -37,12 +37,14 @@ depends=(
     # a terminal that always exists (hel-terminal is used first when installed)
     'xterm'
     # screen recording, emoji, firewall, system snapshots
-    'ffmpeg' 'noto-fonts-emoji' 'ufw'
+    'ffmpeg' 'noto-fonts-emoji' 'ufw' 'rofi' 'rofimoji'
     # default applications
     'geany' 'imv' 'zathura' 'zathura-pdf-mupdf' 'mpv' 'cups' 'system-config-printer' 'power-profiles-daemon'
 )
 makedepends=('gcc' 'make' 'pkgconf' 'gettext')
 optdepends=(
+    'hsr: screen recording'
+    'helufw: firewall window'
     'timeshift: system snapshots (restore points)'
     'hel-terminal: Helwan Terminal, used first when installed'
     'hel-compress: Helwan Compress, in the file manager and the menus'

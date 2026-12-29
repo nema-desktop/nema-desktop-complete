@@ -17,12 +17,12 @@ endif
 
 PREFIX  ?= /usr/local
 SYSCONFDIR ?= /etc
-OBJS    := main.o util.o config.o icons.o sysinfo.o dbus.o power.o kbddb.o preview.o
+OBJS    := main.o util.o config.o icons.o sysinfo.o dbus.o power.o kbddb.o
 
 nema-panel: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
 
-%.o: %.c nema.h preview.h
+%.o: %.c nema.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 install: nema-panel

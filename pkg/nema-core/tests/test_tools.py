@@ -260,7 +260,7 @@ class ThemeFiles(unittest.TestCase):
 class Keys(unittest.TestCase):
     def test_no_duplicate_shortcuts_and_commands_exist(self):
         seen = {}
-        bins = set(os.listdir(BIN)) | {"icewm", "nema-start"}  # nema-start: its own package
+        bins = set(os.listdir(BIN)) | {"icewm", "nema-start", "hsr", "rofimoji"}  # external programs
         for line in open(os.path.join(DATA, "defaults", "icewm", "keys")):
             m = re.match(r'\s*key\s+"([^"]+)"\s+(\S+)', line)
             if not m:

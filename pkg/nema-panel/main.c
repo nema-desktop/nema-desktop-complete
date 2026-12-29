@@ -9,7 +9,6 @@
 #define _GNU_SOURCE
 #endif
 #include "nema.h"
-#include "preview.h"
 
 #include <X11/XKBlib.h>
 #include <X11/Xatom.h>
@@ -3847,49 +3846,6 @@ static void on_client_property(Window w, Atom a)
     mark_dirty();
 }
 
-/* ---- window thumbnails on hover ---- */
-
-static int pv_tid;
-static Window pv_target;
-static int pv_cx, pv_edge;
-
-static void preview_text(cairo_t *cr, const char *s, double x, double cy, double maxw)
-{
-    text_draw(cr, s, x, cy, maxw, PX(12), false, th.fg, 1.0, 0);
-}
-
-static void preview_cancel(void)
-{
-    if (pv_tid) { timer_cancel(pv_tid); pv_tid = 0; }
-    pv_target = None;
-    preview_hide();
-}
-
-static void preview_fire(void *ud)
-{
-    (void)ud;
-    pv_tid = 0;
-    if (popup_is_open()) return;
-    for (int i = 0; i < nclients; i++)
-        if (clients[i].w == pv_target) {
-            PreviewLook look = { g_scale, th.bg, preview_text };
-            preview_show(dpy, pv_target, pv_cx, pv_edge, cfg.position == 1, &look, clients[i].title);
-            return;
-        }
-}
-
-static void preview_hover(Panel *p, int ri)
-{
-    Window w = ri >= 0 && p->reg[ri].kind == R_TASK ? p->reg[ri].win : None;
-    if (w == pv_target) return;
-    preview_cancel();
-    if (w == None || !cfg.window_previews || popup_is_open()) return;
-    pv_target = w;
-    pv_cx = p->wx + p->reg[ri].x + p->reg[ri].w / 2;
-    pv_edge = cfg.position == 1 ? p->wy : p->wy + p->h;
-    pv_tid = timer_add(450, preview_fire, NULL);
-}
-
 static void handle_event(XEvent *ev)
 {
     switch (ev->type) {
@@ -3898,7 +3854,6 @@ static void handle_event(XEvent *ev)
         break;
     case ButtonPress: {
         Window w = ev->xbutton.window;
-        preview_cancel();
         if (tray_find(w) >= 0) { tray_forward_button(&ev->xbutton, ButtonPress); break; }
         if (toast.win && w == toast.win) { toast_hide(); break; }
         Panel *p = panel_by_window(w);
@@ -3940,7 +3895,6 @@ static void handle_event(XEvent *ev)
         if (p) {
             int ri = region_at(p, ev->xmotion.x, ev->xmotion.y);
             if (ri != p->hover) { p->hover = ri; mark_dirty(); }
-            preview_hover(p, ri);
         }
         break;
     }
@@ -3952,7 +3906,6 @@ static void handle_event(XEvent *ev)
     case LeaveNotify: {
         Panel *p = panel_by_window(ev->xcrossing.window);
         if (p) {
-            preview_cancel();
             if (p->hover != -1) { p->hover = -1; mark_dirty(); }
             if (cfg.autohide && ev->xcrossing.detail != NotifyInferior && !p->hide_tid && !popup_is_open())
                 p->hide_tid = timer_add(700, autohide_check, p);

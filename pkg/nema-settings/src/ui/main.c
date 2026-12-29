@@ -17,8 +17,6 @@ static const NemaPageDef PAGES[] = {
     {"software", "system-software-install-symbolic", N_("Software"), nema_page_software},
     {"a11y", "preferences-desktop-accessibility-symbolic", N_("Accessibility"), nema_page_a11y},
     {"corners", "input-mouse-symbolic", N_("Hot corners"), nema_page_corners},
-    {"firewall", "security-high-symbolic", N_("Firewall"), nema_page_firewall},
-    {"snapshots", "drive-harddisk-symbolic", N_("System snapshots"), nema_page_snapshots},
     {"system", "emblem-system-symbolic", N_("System"), nema_page_system},
     {"backup", "document-save-symbolic", N_("Backup"), nema_page_backup},
     {"about", "help-about-symbolic", N_("About"), nema_page_about},
