@@ -10,8 +10,84 @@ BINS     = nema-launch nema-power nema-volume nema-screenshot nema-reset nema-do
 SHARE    = $(DESTDIR)$(PREFIX)/share
 DEFAULTS = $(SHARE)/nema-desktop/defaults
 
-install:
-	for b in $(BINS); do install -Dm755 bin/$$b $(DESTDIR)$(PREFIX)/bin/$$b; done
+# Tools already ported to C: compiled from src/, their Python files in bin/ are kept
+# only as the reference for `make parity` and are not installed.
+C_BINS   = nema-t nema-kbd nema-welcome nema-updates nema-automount nema-a11y nema-clipboard \
+           nema-snap nema-edge-snap nema-display nema-network nema-hotcorners
+SCRIPTS  = $(filter-out $(C_BINS),$(BINS))
+
+CC         ?= cc
+PKG_CONFIG ?= pkg-config
+BUILD      ?= build
+CFLAGS     ?= -O2 -g
+# strict while developing; packages build with WERROR= so that a newer compiler cannot break them
+WERROR     ?= -Werror
+
+WARNINGS  = -Wall -Wextra -Wpedantic $(WERROR) -Wshadow -Wformat=2 -Wstrict-prototypes \
+            -Wmissing-prototypes -Wold-style-definition -Wvla -Wundef -Wnull-dereference \
+            -Wimplicit-fallthrough -Wwrite-strings -Wno-deprecated-declarations
+HARDENING = -fstack-protector-strong -fstack-clash-protection -fPIE -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3
+HARDEN_LD = -pie -Wl,-z,relro,-z,now,-z,noexecstack
+# GTK headers are not ours: treat them as system headers so that -Werror stays about Nema
+pc_cflags = $(patsubst -I%,-isystem %,$(shell $(PKG_CONFIG) --cflags $(1)))
+ALL_CFLAGS = -std=c11 -D_DEFAULT_SOURCE $(CPPFLAGS) $(CFLAGS) $(WARNINGS) $(HARDENING) -Isrc/common -Isrc/tools
+
+GLIB_PKGS = gio-2.0
+GTK_PKGS  = gtk+-3.0
+JSON_PKGS = json-glib-1.0
+COMMON    = src/common/nema-common.c src/common/nema-i18n.c src/common/nema-distro.c src/common/nema-json.c
+LOGIC     = src/tools/nema-updates-notice.c src/tools/nema-automount-wanted.c \
+            src/tools/nema-a11y-logic.c src/tools/nema-history.c \
+            src/tools/nema-geometry.c src/tools/nema-display-logic.c src/tools/nema-network-logic.c
+HEADERS   = $(wildcard src/common/*.h src/tools/*.h)
+PROGRAMS  = $(addprefix $(BUILD)/bin/,$(C_BINS))
+
+all: $(PROGRAMS)
+
+define program
+$(BUILD)/bin/$(1): src/tools/$(1).c $(2) $(HEADERS)
+	@mkdir -p $$(@D)
+	$$(CC) $$(ALL_CFLAGS) $$(call pc_cflags,$(3)) $$(filter %.c,$$^) -o $$@ $$(HARDEN_LD) $$(LDFLAGS) $$(shell $$(PKG_CONFIG) --libs $(3)) $(4)
+endef
+
+$(eval $(call program,nema-t,src/common/nema-common.c src/common/nema-i18n.c,$(GLIB_PKGS)))
+$(eval $(call program,nema-kbd,src/common/nema-common.c,$(GLIB_PKGS) x11))
+$(eval $(call program,nema-welcome,src/common/nema-common.c,$(GTK_PKGS)))
+$(eval $(call program,nema-updates,src/common/nema-common.c src/common/nema-distro.c src/tools/nema-updates-notice.c,$(GLIB_PKGS)))
+$(eval $(call program,nema-automount,src/common/nema-common.c src/tools/nema-automount-wanted.c,$(GTK_PKGS)))
+$(eval $(call program,nema-a11y,src/common/nema-common.c src/tools/nema-a11y-logic.c,$(GTK_PKGS)))
+$(eval $(call program,nema-clipboard,src/tools/nema-history.c,$(GTK_PKGS)))
+$(eval $(call program,nema-snap,src/common/nema-common.c src/tools/nema-geometry.c,$(GLIB_PKGS)))
+$(eval $(call program,nema-edge-snap,src/common/nema-common.c src/tools/nema-geometry.c,$(GTK_PKGS)))
+$(eval $(call program,nema-display,src/common/nema-common.c src/common/nema-json.c src/tools/nema-display-logic.c,$(GLIB_PKGS) $(JSON_PKGS)))
+$(eval $(call program,nema-network,src/common/nema-common.c src/tools/nema-network-logic.c,$(GTK_PKGS)))
+$(eval $(call program,nema-hotcorners,src/common/nema-common.c src/common/nema-json.c,$(GTK_PKGS) $(JSON_PKGS)))
+
+SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+$(BUILD)/test-core: tests/c/test-core.c $(COMMON) $(LOGIC) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(ALL_CFLAGS) $(SANITIZE) $(call pc_cflags,$(GLIB_PKGS) $(JSON_PKGS)) $(filter %.c,$^) -o $@ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(GLIB_PKGS) $(JSON_PKGS))
+
+# the same logic as the tools, driven by tests/c/parity.py
+$(BUILD)/parity-helper: tests/c/parity-helper.c src/tools/nema-geometry.c src/tools/nema-network-logic.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(ALL_CFLAGS) $(SANITIZE) $(call pc_cflags,$(GLIB_PKGS)) $(filter %.c,$^) -o $@ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(GLIB_PKGS))
+
+check: $(BUILD)/test-core
+	G_DEBUG=fatal-criticals G_SLICE=always-malloc $(BUILD)/test-core
+
+# static analysis of every C file (GCC only)
+analyze:
+	for f in src/common/*.c src/tools/*.c; do \
+	  echo "analyze $$f"; $(CC) $(ALL_CFLAGS) -fanalyzer $(call pc_cflags,$(GTK_PKGS) $(JSON_PKGS) x11) -c $$f -o /dev/null || exit 1; \
+	done
+
+parity: all $(BUILD)/parity-helper
+	python3 tests/c/parity.py
+
+install: all
+	for b in $(SCRIPTS); do install -Dm755 bin/$$b $(DESTDIR)$(PREFIX)/bin/$$b; done
+	for b in $(C_BINS); do install -Dm755 $(BUILD)/bin/$$b $(DESTDIR)$(PREFIX)/bin/$$b; done
 	install -Dm644 nema-desktop.desktop $(SHARE)/xsessions/nema-desktop.desktop
 	# pacman hooks: keep the plain IceWM session off the login screen, also after icewm upgrades
 	install -Dm644 data/hooks/nema-hide-icewm-session.hook $(SHARE)/libalpm/hooks/nema-hide-icewm-session.hook
@@ -60,7 +136,10 @@ install:
 	install -Dm644 ROADMAP.md $(SHARE)/doc/nema-desktop/ROADMAP.md
 	install -Dm644 docs/COMPONENTS.md $(SHARE)/doc/nema-desktop/COMPONENTS.md
 
-test:
+test: check
 	python3 -m unittest discover -s tests -v
 
-.PHONY: install test
+clean:
+	rm -rf $(BUILD)
+
+.PHONY: all check analyze parity install test clean

@@ -3,7 +3,7 @@ pkgname=nema-desktop
 pkgver=0.0.1beta1
 pkgrel=2
 pkgdesc="Nema Desktop: a lightweight, integrated X11 desktop for Helwan Linux"
-arch=('any')
+arch=('x86_64' 'aarch64')
 url="https://github.com/nema-desktop"
 license=('GPL3')
 depends=(
@@ -13,7 +13,7 @@ depends=(
     'picom' 'dunst' 'network-manager-applet' 'volumeicon'
     'polkit' 'polkit-gnome' 'dbus' 'glib2' 'procps-ng'
     # Nema components
-    'nema-start' 'python' 'python-gobject' 'python-cairo' 'libxss'
+    'nema-start' 'python' 'python-gobject' 'python-cairo' 'libxss' 'gtk3' 'libx11' 'json-glib'
     # Tools used by the Nema scripts
     'libnotify' 'scrot' 'i3lock' 'libpulse'
     'xorg-setxkbmap' 'xorg-xsetroot' 'xorg-xset' 'xorg-xprop' 'xorg-xrandr' 'xdotool'
@@ -24,7 +24,7 @@ depends=(
     # Fonts
     'ttf-dejavu'
 )
-makedepends=('make')
+makedepends=('gcc' 'make' 'pkgconf')
 optdepends=(
     'nema-session: clean logout that closes applications (the Start menu and the panel use it when installed)'
     'nema-settings: the settings application'
@@ -47,7 +47,12 @@ optdepends=(
 install=nema-desktop.install
 
 # Local project: the files are read from the directory that holds this PKGBUILD.
+build() {
+    cd "$startdir"
+    make WERROR=
+}
+
 package() {
     cd "$startdir"
-    make DESTDIR="$pkgdir" PREFIX=/usr install
+    make WERROR= DESTDIR="$pkgdir" PREFIX=/usr install
 }

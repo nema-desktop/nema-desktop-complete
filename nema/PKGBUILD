@@ -21,7 +21,7 @@ depends=(
     # window manager, compositor, notifications, authentication
     'icewm' 'picom' 'dunst' 'polkit' 'polkit-gnome' 'gnome-keyring' 'dbus' 'xcape' 'pacman-contrib'
     # toolkits and libraries
-    'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'librsvg' 'libarchive' 'libx11' 'libxcomposite' 'libxrandr' 'libxss'
+    'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'librsvg' 'libarchive' 'libx11' 'libxcomposite' 'libxrandr' 'libxss' 'json-glib'
     'gvfs' 'udisks2' 'shared-mime-info' 'webp-pixbuf-loader'
     # python tools
     'python' 'python-gobject' 'python-cairo'
@@ -70,8 +70,8 @@ sha256sums=('3ad98d6f5d29a580cd148e6e92c9a081fd7cf5835747a6ef1e258d0b9b042957')
 
 build() {
     cd "$srcdir/$pkgname-$pkgver/pkg"
-    for d in nema-panel nema-session nema-settings nema-files nema-wallpaper; do
-        make -C "$d" PREFIX=/usr SYSCONFDIR=/etc
+    for d in nema-core nema-panel nema-session nema-settings nema-files nema-wallpaper; do
+        make -C "$d" PREFIX=/usr SYSCONFDIR=/etc WERROR=
     done
 }
 
@@ -81,7 +81,7 @@ package() {
         # nema-session would add a second "Nema Session" entry to the login screen; Nema Desktop has its own
         extra=
         [ "$d" = nema-session ] && extra=INSTALL_XSESSION=0
-        make -C "$d" PREFIX=/usr SYSCONFDIR=/etc $extra DESTDIR="$pkgdir" install
+        make -C "$d" PREFIX=/usr SYSCONFDIR=/etc $extra WERROR= DESTDIR="$pkgdir" install
     done
     install -Dm644 "$srcdir/$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

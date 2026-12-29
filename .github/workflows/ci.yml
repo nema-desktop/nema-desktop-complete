@@ -33,6 +33,8 @@ jobs:
       - name: Unit and tray tests
         run: |
           pacman -S --noconfirm --needed xdotool libxinerama xorg-xwininfo
+          make -C pkg/nema-core check analyze
+          make -C pkg/nema-core parity
           make -C pkg/nema-session check
           make -C pkg/nema-wallpaper test-unit
           (cd pkg/nema-core && python -m unittest discover -s tests)

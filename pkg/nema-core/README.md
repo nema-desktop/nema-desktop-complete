@@ -195,3 +195,17 @@ real PulseAudio server (two outputs, two microphones) and a real desktop-icons c
 - Applications that need a terminal cannot be started by `nema-admin app`; use `nema-admin terminal`.
 
 See `ROADMAP.md`.
+
+## C ports of the Python tools
+
+`nema-t`, `nema-kbd`, `nema-welcome`, `nema-updates`, `nema-automount`, `nema-a11y`,
+`nema-clipboard`, `nema-snap`, `nema-edge-snap`, `nema-display`, `nema-network` and
+`nema-hotcorners` are built from `src/` and installed instead of the Python files. The Python
+files stay in `bin/` as the reference until the whole port is done. The other tools are still Python.
+
+Build needs: gcc or clang, make, pkg-config, GTK 3, libX11 and json-glib (development files).
+
+    make            # build into build/bin
+    make check      # unit tests under AddressSanitizer and UBSan
+    make analyze    # GCC static analyzer
+    make parity     # compare the C tools' logic with the Python originals (run under Xvfb)
