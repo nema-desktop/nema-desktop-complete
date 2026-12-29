@@ -8,7 +8,7 @@
 #
 pkgname=nema
 pkgver=0.0.1beta1
-pkgrel=6
+pkgrel=7
 # epoch=1   # uncomment only if 2.0.0 was ever given to users
 options=('!debug')
 pkgdesc="Nema Desktop Environment: IceWM-based desktop with its own panel, start menu, files, settings and session tools"
@@ -26,7 +26,7 @@ depends=(
     # python tools
     'python' 'python-gobject' 'python-cairo'
     # X tools used by the Nema scripts
-    'xorg-setxkbmap' 'xkeyboard-config' 'xorg-xprop' 'xorg-xrandr' 'xorg-xrdb' 'xorg-xset' 'xorg-xsetroot' 'xdotool'
+    'xorg-setxkbmap' 'xkeyboard-config' 'xorg-xmessage' 'xorg-xprop' 'xorg-xrandr' 'xorg-xrdb' 'xorg-xset' 'xorg-xsetroot' 'xdotool'
     # touchpad/mouse settings, night light, copying screenshots
     'xorg-xinput' 'redshift' 'xclip'
     # sound, network, lock, screenshots, notifications

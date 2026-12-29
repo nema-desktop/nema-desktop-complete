@@ -13,7 +13,9 @@ import nema_distro  # noqa: E402
 
 AR = os.environ.get("LANG", "").startswith("ar")
 NAME = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
-ADD = ('useradd -m -s /bin/bash -c "$2" -- "$1" && chpasswd || exit 1; '
+# if the password cannot be set, remove the new account again (no -r: never delete files)
+ADD = ('useradd -m -s /bin/bash -c "$2" -- "$1" || exit 1; '
+       'chpasswd || { userdel -- "$1"; exit 1; }; '
        'if [ "$3" != - ]; then gpasswd -a "$1" "$3"; fi')
 
 

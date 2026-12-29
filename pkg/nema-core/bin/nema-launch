@@ -28,7 +28,7 @@ USAGE
 install_default() {
     if [ ! -e "$2" ]; then
         cp "$1" "$2"
-    elif [ "$OLD_VERSION" != "$NEMA_VERSION" ] && ! cmp -s "$1" "$2"; then
+    elif { [ "$OLD_VERSION" != "$NEMA_VERSION" ] || [ "$DEFAULTS_SUM" != "$OLD_SUM" ]; } && ! cmp -s "$1" "$2"; then
         cp "$1" "$2.nema-new"
     fi
 }
@@ -36,6 +36,10 @@ install_default() {
 prepare_config() {
     mkdir -p "$NEMA_CONF/icewm" "$NEMA_CONF/autostart.d" "$NEMA_CACHE" || return 1
     OLD_VERSION="$(cat "$NEMA_CONF/version" 2>/dev/null || true)"
+    # A package update can change the defaults without a new NEMA_VERSION: compare their checksum too
+    DEFAULTS_SUM="$(cat "$NEMA_SHARE"/defaults/icewm/* "$NEMA_SHARE"/defaults/nema.conf \
+        "$NEMA_SHARE"/defaults/dunstrc "$NEMA_SHARE"/defaults/picom.conf 2>/dev/null | cksum)"
+    OLD_SUM="$(cat "$NEMA_CONF/.defaults-sum" 2>/dev/null || true)"
 
     for f in "$NEMA_SHARE"/defaults/icewm/*; do
         [ -f "$f" ] && install_default "$f" "$NEMA_CONF/icewm/${f##*/}"
@@ -53,6 +57,7 @@ prepare_config() {
         NEMA_SHARE="$NEMA_SHARE" nema-fix --quiet && printf '%s\n' "$KEYS_SUM" >"$NEMA_CONF/.keys-sum"
     fi
     printf '%s\n' "$NEMA_VERSION" >"$NEMA_CONF/version"
+    printf '%s\n' "$DEFAULTS_SUM" >"$NEMA_CONF/.defaults-sum"
 }
 
 case "${1:-}" in
