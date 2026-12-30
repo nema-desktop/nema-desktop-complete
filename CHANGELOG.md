@@ -3,7 +3,10 @@
 ## Unreleased
 
 ### Changed
-- The application menu, the volume/brightness indicator, the idle lock and the password agent are now written in C. The Python originals of all tools ported so far were removed.
+- The component manager, the task manager, the software centre and nema-admin are now written in C: nema-core no longer contains any Python program.
+
+### Changed
+- The application menu, the volume/brightness indicator, the idle lock, the password agent, the power dialog, the users and power/time windows and nema-fix are now written in C. The Python originals of all tools ported so far were removed.
 
 ### Added
 - Window thumbnails when the pointer rests on a task button.
