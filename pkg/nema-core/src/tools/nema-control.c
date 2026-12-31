@@ -240,20 +240,8 @@ int main(int argc, char **argv)
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
     scroll = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), TRUE);
-    if (socket == 0) { /* a small screen: scroll instead of growing under the task bar */
-        GdkDisplay *display = gdk_display_get_default();
-        GdkMonitor *monitor = gdk_display_get_primary_monitor(display);
-        GdkRectangle area = { 0, 0, 0, 0 };
-
-        if (monitor == NULL)
-            monitor = gdk_display_get_monitor(display, 0);
-        if (monitor != NULL)
-            gdk_monitor_get_workarea(monitor, &area);
-        /* 96: the title bar and the border of the window */
-        if (area.height > 0)
-            gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), MAX(200, area.height - 96));
-    }
+    /* a page inside Nema Settings takes the height of its content; our own window is sized below */
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), socket != 0);
     gtk_container_add(GTK_CONTAINER(scroll), grid);
     gtk_container_add(GTK_CONTAINER(window), scroll);
 
@@ -321,6 +309,24 @@ int main(int argc, char **argv)
         if (has_program(TOOLS[i].program))
             add_row("", button(t(TOOLS[i].ar, TOOLS[i].en), G_CALLBACK(open_tool), &TOOLS[i]));
 
+    if (socket == 0) { /* as tall as the content, but it scrolls instead of going under the task bar */
+        GdkDisplay *display = gdk_display_get_default();
+        GdkMonitor *monitor = gdk_display_get_primary_monitor(display);
+        GdkRectangle area = { 0, 0, 0, 0 };
+        int height = 0;
+
+        if (monitor == NULL)
+            monitor = gdk_display_get_monitor(display, 0);
+        if (monitor != NULL)
+            gdk_monitor_get_workarea(monitor, &area);
+        gtk_widget_show_all(grid);
+        gtk_widget_get_preferred_height(grid, NULL, &height);
+        height += 32; /* the border of the window */
+        /* 112: the title bar, and the task bar in case the work area does not leave it out */
+        if (area.height > 0)
+            height = MIN(height, MAX(200, area.height - 112));
+        gtk_window_set_default_size(GTK_WINDOW(window), -1, height);
+    }
     g_signal_connect(window, "destroy", G_CALLBACK(gtk_main_quit), NULL);
     gtk_widget_show_all(window);
     gtk_main();
