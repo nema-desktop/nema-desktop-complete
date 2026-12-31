@@ -1,0 +1,23 @@
+name: fix-perms
+on:
+  push:
+    branches: [stage-b-01]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git ls-files | while IFS= read -r f; do
+            if head -n1 "$f" 2>/dev/null | grep -q '^#!'; then
+              git update-index --chmod=+x "$f"
+            fi
+          done
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Restore executable bits on scripts"
+            git push
+          fi
