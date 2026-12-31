@@ -1,0 +1,7 @@
+[Action]
+Name=Edit as Administrator
+Name[ar]=تحرير كمسؤول
+Exec=nema-admin edit %F
+Selection=any
+Folder=no
+TryExec=nema-admin

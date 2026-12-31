@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Lock before sleep (xss-lock)
+Exec=xss-lock --transfer-sleep-lock -- nema-lock --foreground
+TryExec=xss-lock
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=sleep-lock
+X-Nema-Priority=10
+X-Nema-Phase=3
+X-Nema-Restart=true
+Comment=Locks the screen before sleep and when logind asks

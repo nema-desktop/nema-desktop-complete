@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Volume (volumeicon)
+Exec=volumeicon
+TryExec=volumeicon
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=volume
+X-Nema-Priority=10
+X-Nema-Phase=2
+X-Nema-Restart=true
+Comment=Fallback volume icon, used only when no panel has a volume control
