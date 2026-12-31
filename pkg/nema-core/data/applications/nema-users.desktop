@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Users
-Name[ar]=المستخدمون
-Exec=nema-settings --page users
-TryExec=nema-users
-Icon=system-users
-Categories=Settings;System;
