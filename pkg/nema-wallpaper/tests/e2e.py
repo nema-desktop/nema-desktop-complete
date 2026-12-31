@@ -395,8 +395,9 @@ def extra_features():
             nw("--next"); names.append(current())
         bad += len(set(names)) != 6
     check(bad == 0, "10 fresh rounds in a row: always all 6 different, the one on screen counts as shown")
+    last = shot().getpixel(R_C)           # what is on screen now, after the random rounds above
     rc, _, _ = nw("--next")
-    check(rc == 0 and shot().getpixel(R_C) != seen[-1], "a new round never repeats the image just shown")
+    check(rc == 0 and shot().getpixel(R_C) != last, "a new round never repeats the image just shown")
     check("seen=" in cfg(), "the round is saved, so it survives a restart")
     nw("--shuffle", "off")
     nw("--apply", os.path.join(shuf, "s1.png"))
