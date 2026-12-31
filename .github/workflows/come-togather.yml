@@ -59,7 +59,7 @@ jobs:
           accel=tcg; if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm; fi
           qemu-system-x86_64 -accel "$accel" -m 4096 -smp 2 -drive file=vm.qcow2,format=qcow2,if=virtio -drive file=seed.img,format=raw,if=virtio -netdev user,id=n,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=n -display none -serial file:out/boot.log -daemonize -pidfile vm.pid
           for i in $(seq 1 180); do
-            if ssh -i "$HOME/vmkey" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 tester@127.0.0.1 true 2>/dev/null; then exit 0; fi
+            if ssh -i "$HOME/vmkey" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3 tester@127.0.0.1 true 2>/dev/null; then exit 0; fi
             sleep 5
           done
           exit 1
@@ -67,7 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          opts=(-i "$HOME/vmkey" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+          opts=(-i "$HOME/vmkey" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
           # Transfer exactly the one matching release asset.
           scp "${opts[@]}" -P 2222 "$(find out -maxdepth 1 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.zst' \) | head -1)" tester@127.0.0.1:/tmp/
           cat > /tmp/test.sh <<'SCRIPT'
@@ -96,7 +96,6 @@ jobs:
           # Starts the real Nema session and fails when any component does not stay up.
           set -u
           r="$HOME/results"
-          export XDG_RUNTIME_DIR="$(mktemp -d)"
           nema-launch > "$r/launch.log" 2>&1 &
           session=$!
           # the supervisor gives up after 5 restarts within 60 seconds
@@ -117,6 +116,8 @@ jobs:
           nema-launch --logout >/dev/null 2>&1 || true
           exit "$fail"
           GUI
+          # set before dbus-run-session, so that services started by D-Bus (gvfsd) see the same folder
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
           timeout 180 xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash "$HOME/gui.sh"
           SCRIPT
           scp "${opts[@]}" -P 2222 /tmp/test.sh tester@127.0.0.1:/tmp/test.sh
@@ -127,7 +128,7 @@ jobs:
         run: |
           mkdir -p out
           if [ -f vm.pid ]; then
-            scp -i "$HOME/vmkey" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r tester@127.0.0.1:results out/ || true
+            scp -i "$HOME/vmkey" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -r tester@127.0.0.1:results out/ || true
             kill "$(cat vm.pid)" || true
           fi
       - uses: actions/upload-artifact@v4
