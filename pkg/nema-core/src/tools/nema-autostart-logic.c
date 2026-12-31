@@ -154,11 +154,11 @@ static gboolean is_disabled(const NemaComponent *c)
 {
     g_auto(GStrv) words = g_strsplit_set(env_or("NEMA_DISABLE", ""), " \t\r\n", -1);
     g_autofree char *program = c->argv[0] != NULL ? g_path_get_basename(c->argv[0]) : g_strdup("");
-    g_autofree char *shorter = g_strdup(c->id);
-    char *at = strstr(shorter, "nema-");
+    const char *at = strstr(c->id, "nema-");
+    /* the id without its first "nema-" (printf, not strdup: newer analyzers think strdup can give NULL) */
+    g_autofree char *shorter = at != NULL ? g_strdup_printf("%.*s%s", (int)(at - c->id), c->id, at + 5)
+                                          : g_strdup_printf("%s", c->id);
 
-    if (at != NULL)
-        memmove(at, at + 5, strlen(at + 5) + 1);
     for (gsize i = 0; words[i] != NULL; i++)
         if (*words[i] != '\0' && (strcmp(words[i], c->id) == 0 || strcmp(words[i], program) == 0
             || strcmp(words[i], shorter) == 0 || g_strv_contains((const char *const *)c->provides, words[i])))

@@ -142,6 +142,8 @@ static gboolean ask(const char *title, const char *const *labels, int count, cha
     GtkWidget *check = NULL;
     gboolean ok;
 
+    if (count > (int)G_N_ELEMENTS(entries))
+        count = (int)G_N_ELEMENTS(entries);
     for (int i = 0; i < count; i++) {
         GtkWidget *label = gtk_label_new(labels[i]);
 

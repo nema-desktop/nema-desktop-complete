@@ -344,7 +344,7 @@ static void quote(GString *out, const char *s)
     g_string_append_c(out, '"');
 }
 
-void start_state_save(const StartState *s)
+static void save(const StartState *s)
 {
     GString *out = g_string_new("{\"favorites\": ");
     g_autofree char *dir = g_path_get_dirname(s->path);
@@ -413,7 +413,7 @@ gboolean start_state_toggle_favorite(StartState *s, const char *id)
         g_ptr_array_add(s->favorites, g_strdup(id));
         while (s->favorites->len > MAX_FAVORITES) g_ptr_array_remove_index(s->favorites, 0);
     }
-    start_state_save(s);
+    save(s);
     return now;
 }
 
@@ -452,7 +452,7 @@ void start_state_record_launch(StartState *s, const char *id, gint64 now)
         for (guint i = MAX_USAGE; i < ids->len; i++)
             g_hash_table_remove(s->usage, g_ptr_array_index(ids, i));
     }
-    start_state_save(s);
+    save(s);
 }
 
 GPtrArray *start_state_recent(const StartState *s, const char *const *valid, guint limit)

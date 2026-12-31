@@ -216,6 +216,7 @@ static void walk(Build *build, const char *root, const char *relative)
     g_autoptr(GPtrArray) files = g_ptr_array_new_with_free_func(g_free);
     g_autoptr(GPtrArray) folders = g_ptr_array_new_with_free_func(g_free);
     const char *name;
+    gboolean top = relative == NULL || *relative == '\0'; /* the applications folder itself */
 
     if (dir == NULL)
         return;
@@ -234,14 +235,14 @@ static void walk(Build *build, const char *root, const char *relative)
     for (guint i = 0; i < files->len; i++) {
         const char *file = g_ptr_array_index(files, i);
         g_autofree char *full = g_build_filename(path, file, NULL);
-        g_autofree char *ident = *relative != '\0' ? g_build_filename(relative, file, NULL) : g_strdup(file);
+        g_autofree char *ident = top ? g_strdup(file) : g_build_filename(relative, file, NULL);
 
         g_strdelimit(ident, G_DIR_SEPARATOR_S, '-');
         add_file(build, full, ident);
     }
     for (guint i = 0; i < folders->len; i++) {
         const char *folder = g_ptr_array_index(folders, i);
-        g_autofree char *below = *relative != '\0' ? g_build_filename(relative, folder, NULL) : g_strdup(folder);
+        g_autofree char *below = top ? g_strdup(folder) : g_build_filename(relative, folder, NULL);
 
         walk(build, root, below);
     }

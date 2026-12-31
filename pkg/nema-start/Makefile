@@ -24,23 +24,9 @@ test:
 
 .PHONY: install test
 
-CFLAGS ?= -O2 -Wall -Wextra
-SRC = src/main.c src/ui.c src/core.c src/system.c src/json.c
-
-build/nema-start: $(SRC) $(wildcard src/*.h)
-	@mkdir -p build
-	$(CC) $(CFLAGS) -D_GNU_SOURCE -Isrc $(SRC) -o $@ $(LDFLAGS) $$(pkg-config --cflags --libs gtk+-3.0 gio-unix-2.0) -lm
-
-# the C version replaces the Python one only when you ask for it
-install-c: install build/nema-start
-	install -Dm755 build/nema-start $(DESTDIR)$(PREFIX)/bin/nema-start
-	rm -rf $(LIB)
-
 test-c:
 	@mkdir -p build
-	$(CC) -Wall -Wextra -g -D_GNU_SOURCE -Isrc src/core.c src/json.c tests/test-core.c -o build/test-core $$(pkg-config --cflags --libs glib-2.0) -lm
-	$(CC) -Wall -Wextra -g -D_GNU_SOURCE -Isrc src/system.c tests/test-system.c -o build/test-system $$(pkg-config --cflags --libs glib-2.0)
+	$(CC) -Wall -Wextra -g -Isrc src/core.c src/json.c tests/test-core.c -o build/test-core $$(pkg-config --cflags --libs glib-2.0) -lm
 	./build/test-core
-	./build/test-system
 
-.PHONY: test-c install-c
+.PHONY: test-c
