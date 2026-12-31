@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Network (NetworkManager applet)
+Exec=nm-applet
+TryExec=nm-applet
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=network-applet
+X-Nema-Priority=50
+X-Nema-Phase=2
+X-Nema-Restart=true
+Comment=Network connections

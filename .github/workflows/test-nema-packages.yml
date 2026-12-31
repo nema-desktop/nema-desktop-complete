@@ -1,0 +1,89 @@
+name: Test Nema release packages
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (empty = latest published release)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: Arch
+            image: archlinux:base
+            pattern: '*.pkg.tar.zst'
+          - distro: Debian
+            image: debian:13
+            pattern: '*debian13*.deb'
+          - distro: Ubuntu
+            image: ubuntu:24.04
+            pattern: '*ubuntu24.04*.deb'
+          - distro: Fedora
+            image: fedora:45
+            pattern: '*.rpm'
+    name: Test ${{ matrix.distro }}
+    steps:
+      - name: Download release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          PATTERN: ${{ matrix.pattern }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          args=()
+          if [[ -n "$TAG" ]]; then args+=("$TAG"); fi
+          gh release download "${args[@]}" --pattern "$PATTERN" --dir assets
+          shopt -s nullglob
+          files=(assets/*)
+          if (( ${#files[@]} != 1 )); then echo 'Expected exactly one matching asset; specify a release tag.'; exit 1; fi
+          ls -lh assets
+      - name: Install, inspect and remove in container
+        env:
+          DISTRO: ${{ matrix.distro }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -i -v "$PWD/assets:/assets:ro" -e DISTRO "$IMAGE" bash -s <<'SCRIPT'
+          set -euo pipefail
+          shopt -s nullglob
+          files=(/assets/*)
+          (( ${#files[@]} == 1 ))
+          f=${files[0]}
+          case "$DISTRO" in
+            Arch)
+              pacman -Syu --noconfirm
+              pacman -U --noconfirm "$f"
+              pkg=$(pacman -Qp "$f" | awk '{print $1}')
+              pacman -Q "$pkg"
+              pacman -Ql "$pkg"
+              pacman -Qk "$pkg"
+              pacman -R --noconfirm "$pkg"
+              ;;
+            Debian|Ubuntu)
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y "$f"
+              pkg=$(dpkg-deb -f "$f" Package)
+              dpkg-query -W "$pkg"
+              dpkg -L "$pkg"
+              dpkg --audit
+              apt-get remove -y "$pkg"
+              ;;
+            Fedora)
+              dnf install -y "$f"
+              pkg=$(rpm -qp --qf '%{NAME}' "$f")
+              rpm -q "$pkg"
+              rpm -ql "$pkg"
+              rpm -V "$pkg"
+              dnf remove -y "$pkg"
+              ;;
+          esac
+          echo 'Package install, inspection and removal completed.'
+          SCRIPT

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Saved screen layout
+Exec=nema-display restore
+TryExec=nema-display
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=display-layout
+X-Nema-Priority=10
+X-Nema-Phase=1

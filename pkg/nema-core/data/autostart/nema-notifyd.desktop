@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Notifications (dunst)
+Exec=nema-notifyd
+TryExec=dunst
+OnlyShowIn=Nema;
+NoDisplay=true
+X-Nema-Provides=notifications
+X-Nema-Priority=10
+X-Nema-Phase=1
+X-Nema-Restart=true
+Comment=Fallback notification daemon, used only when no panel shows the notifications

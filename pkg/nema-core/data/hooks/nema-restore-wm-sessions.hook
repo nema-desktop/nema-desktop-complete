@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Remove
+Type = Package
+Target = nema
+
+[Action]
+Description = Showing the IceWM session on the login screen again...
+When = PreTransaction
+Exec = /usr/bin/nema-hide-wm-sessions --restore
