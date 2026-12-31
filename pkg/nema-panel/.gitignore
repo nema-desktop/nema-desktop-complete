@@ -1,5 +1,0 @@
-nema-panel
-*.o
-build/
-__pycache__/
-*.pyc
