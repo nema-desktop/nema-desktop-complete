@@ -1,0 +1,17 @@
+post_install() {
+    echo ":: Nema Desktop installed."
+    echo "   Log out and choose \"Nema Desktop\" in your display manager."
+    echo "   The plain IceWM session is hidden from the login screen (pacman hook)."
+    echo "   Your settings are created in ~/.config/nema at the first login."
+    echo "   Run 'nema-doctor' at any time to check the installation."
+}
+
+post_upgrade() {
+    echo ":: Nema Desktop upgraded."
+    echo "   Your settings in ~/.config/nema are never overwritten. If a new default"
+    echo "   differs from your file, it is saved next to it as <name>.nema-new."
+}
+
+post_remove() {
+    echo ":: Nema Desktop removed. Your settings in ~/.config/nema were left in place."
+}

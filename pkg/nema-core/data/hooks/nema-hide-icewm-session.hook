@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = icewm
+Target = nema
+
+[Action]
+Description = Hiding the plain IceWM session from the login screen (Nema Desktop)...
+When = PostTransaction
+Exec = /usr/bin/nema-hide-wm-sessions --hide

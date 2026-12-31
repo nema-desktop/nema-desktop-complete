@@ -1,0 +1,17 @@
+#!/bin/sh
+# nema-polkit-agent: run the first polkit authentication agent that is installed.
+# Nema's own agent: opt in with NEMA_OWN_POLKIT=1 in ~/.config/nema/nema.conf; falls back if it fails
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nema/nema.conf"
+if grep -qx 'NEMA_OWN_POLKIT=1' "$conf" 2>/dev/null; then
+    nema-auth && exit 0
+fi
+for agent in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \
+             /usr/lib/polkit-gnome-authentication-agent-1 \
+             /usr/lib/mate-polkit/polkit-mate-authentication-agent-1 \
+             /usr/lib/xfce-polkit/xfce-polkit \
+             /usr/bin/lxpolkit \
+             /usr/bin/lxqt-policykit-agent; do
+    [ -x "$agent" ] && exec "$agent"
+done
+echo "nema-polkit-agent: no polkit authentication agent is installed (install polkit-gnome)" >&2
+exit 1

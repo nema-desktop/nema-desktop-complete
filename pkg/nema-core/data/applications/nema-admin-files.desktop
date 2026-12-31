@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Files (Administrator)
+Name[ar]=الملفات (مسؤول)
+Comment=Browse and change system files with administrator rights
+Comment[ar]=تصفّح ملفات النظام وتعديلها بصلاحيات المسؤول
+Exec=nema-admin files
+TryExec=nema-admin
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;
+Keywords=root;sudo;admin;administrator;superuser;مسؤول;جذر;

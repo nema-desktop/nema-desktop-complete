@@ -51,7 +51,7 @@ jobs:
               test -n "$name"; url="$base/$name" ;;
           esac
           curl -fL --retry 3 "$url" -o base.img
-          qemu-img create -f qcow2 -F "$(qemu-img info --output=json base.img | python3 -c 'import json,sys; print(json.load(sys.stdin)["format"])')" -b "$PWD/base.img" vm.qcow2 30G
+          qemu-img create -f qcow2 -F "$(qemu-img info --output=json base.img | jq -r .format)" -b "$PWD/base.img" vm.qcow2 30G
           ssh-keygen -t ed25519 -N '' -f "$HOME/vmkey"
           printf '#cloud-config\nusers:\n  - name: tester\n    sudo: ALL=(ALL) NOPASSWD:ALL\n    shell: /bin/bash\n    ssh_authorized_keys:\n      - %s\n' "$(cat "$HOME/vmkey.pub")" > user-data
           printf 'instance-id: nema-%s\nlocal-hostname: nema-test\n' "$DISTRO" > meta-data
