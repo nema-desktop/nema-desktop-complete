@@ -54,8 +54,8 @@ polkit (Open as Administrator).
 ## Shortcuts
 
 Ctrl+T new tab, Ctrl+W close, Ctrl+N window, Ctrl+L location, Ctrl+F search,
-Ctrl+H hidden files, Ctrl+C/X/V, Ctrl+Z undo, Ctrl+Y redo, F2 rename, Delete trash,
-Delete (or Shift+Delete) deletes permanently after a confirmation, Ctrl+Delete moves to the trash, Ctrl+Shift+N new folder, F3 split view, Shift+F3 preview, Shift+F5 / Shift+F6 copy / move to the other pane,
+Ctrl+H hidden files, Ctrl+C/X/V, Ctrl+Z undo, Ctrl+Y redo, F2 rename,
+Delete (or Ctrl+Delete) moves to the trash, Shift+Delete deletes permanently after a confirmation, Ctrl+Shift+N new folder, F3 split view, Shift+F3 preview, Shift+F5 / Shift+F6 copy / move to the other pane,
 Ctrl+M menu bar, F4 terminal, F5 reload,
 Ctrl+D bookmark, Ctrl+K connect to server, Alt+Enter properties, Alt+Left/Right/Up navigation.
 

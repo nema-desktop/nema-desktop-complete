@@ -1112,7 +1112,7 @@ static gboolean on_key(GtkWidget *w, GdkEventKey *e, Desk *d)
         if (key == GDK_KEY_n) cmd = "newfolder";
     } else if (mods == 0) {
         switch (key) {
-        case GDK_KEY_Delete: case GDK_KEY_KP_Delete: cmd = "delete"; break;
+        case GDK_KEY_Delete: case GDK_KEY_KP_Delete: cmd = "trash"; break;
         case GDK_KEY_F2: cmd = "rename"; break;
         case GDK_KEY_F5: cmd = "reload"; break;
         case GDK_KEY_Return: case GDK_KEY_KP_Enter: cmd = "open"; break;

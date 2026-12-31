@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Delete moves files to the trash again; Shift+Delete removes them permanently after a confirmation.
 - Nema Start is now written in C.
 
 ### Fixed
