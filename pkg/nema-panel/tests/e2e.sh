@@ -29,7 +29,15 @@ pipewire >$OUT/pipewire.log 2>&1 & PW=$!
 wireplumber >$OUT/wireplumber.log 2>&1 & WP=$!
 pipewire-pulse >$OUT/pipewire-pulse.log 2>&1 & PWP=$!
 for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.2; done
-pactl info >/dev/null 2>&1 || { echo "cannot start PipeWire, see $OUT/pipewire*.log"; exit 2; }
+if ! pactl info >/dev/null 2>&1; then   # CI cannot open the log files, so print them
+  echo "cannot start PipeWire"
+  echo "--- pactl info"; pactl info 2>&1
+  for p in $PW:pipewire $WP:wireplumber $PWP:pipewire-pulse; do
+    if kill -0 ${p%:*} 2>/dev/null; then s=running; else s=exited; fi
+    echo "--- ${p#*:} ($s)"; tail -n 40 $OUT/${p#*:}.log
+  done
+  exit 2
+fi
 for s in speakers:Speakers hdmi:HDMI_Output; do
   pactl load-module module-null-sink sink_name=${s%:*} sink_properties=device.description=${s#*:} >/dev/null
 done
