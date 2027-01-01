@@ -968,3 +968,43 @@ msgstr "الجدار الناري"
 
 msgid "System snapshots"
 msgstr "نقاط استعادة النظام"
+
+msgid "The firewall program (ufw) is not installed."
+msgstr "برنامج الجدار الناري (ufw) غير مثبت."
+
+msgid "The firewall is on."
+msgstr "الجدار الناري يعمل."
+
+msgid "The firewall is off."
+msgstr "الجدار الناري متوقف."
+
+msgid "Turn on"
+msgstr "تشغيل"
+
+msgid "Snapshot created"
+msgstr "تم إنشاء نقطة الاستعادة"
+
+msgid "Open"
+msgstr "فتح"
+
+#, c-format
+msgid "%s is not installed"
+msgstr "%s غير مثبت"
+
+msgid "Create"
+msgstr "إنشاء"
+
+msgid "Create a snapshot now"
+msgstr "إنشاء نقطة استعادة الآن"
+
+msgid "Restore or manage snapshots"
+msgstr "استعادة أو إدارة النقاط"
+
+msgid "Tools"
+msgstr "أدوات"
+
+msgid "Record screen"
+msgstr "تصوير الشاشة فيديو"
+
+msgid "Emoji (copy to clipboard)"
+msgstr "إيموجي (نسخ للحافظة)"

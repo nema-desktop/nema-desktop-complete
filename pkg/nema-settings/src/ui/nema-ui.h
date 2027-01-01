@@ -61,6 +61,7 @@ GtkWidget *nema_page_software(NemaCore *core);
 GtkWidget *nema_page_power(NemaCore *core);
 GtkWidget *nema_page_a11y(NemaCore *core);
 GtkWidget *nema_page_firewall(NemaCore *core);
+GtkWidget *nema_page_extratools(NemaCore *core);
 GtkWidget *nema_page_snapshots(NemaCore *core);
 GtkWidget *nema_page_corners(NemaCore *core);
 

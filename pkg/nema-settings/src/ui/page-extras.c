@@ -257,6 +257,93 @@ static void fill_backup(GtkWidget *box, NemaCore *core) {
 }
 GtkWidget *nema_page_backup(NemaCore *core) { return live_page(core, "backup", _("Backup"), fill_backup); }
 
+/* ------------------------------ Firewall ------------------------------ */
+/* ufw.conf is world-readable, so showing the state needs no password */
+static gboolean firewall_enabled(void) {
+    char *text = NULL; gboolean on = FALSE;
+    if (g_file_get_contents("/etc/ufw/ufw.conf", &text, NULL, NULL)) on = strstr(text, "\nENABLED=yes") != NULL;
+    g_free(text); return on;
+}
+static void on_firewall_done(GObject *src, GAsyncResult *res, gpointer data) {
+    Live *lv = data; GError *e = NULL;
+    if (!g_subprocess_wait_check_finish(G_SUBPROCESS(src), res, &e)) report(&e);
+    refresh(lv);
+}
+static void on_firewall_toggle(GtkButton *b, gpointer data) {
+    const char *script = firewall_enabled() ? "ufw disable" :
+        "ufw --force enable && { ! command -v systemctl >/dev/null || systemctl enable ufw; }";
+    GError *e = NULL;
+    GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, &e, "pkexec", "/bin/sh", "-c", script, NULL);
+    if (!p) { report(&e); return; }
+    gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
+    g_subprocess_wait_check_async(p, NULL, on_firewall_done, data);
+    g_object_unref(p);
+}
+static void fill_firewall(GtkWidget *box, NemaCore *core) {
+    Live *lv = g_object_get_data(G_OBJECT(box), "live");
+    char *ufw = g_find_program_in_path("ufw");
+    if (!ufw && !g_file_test("/usr/sbin/ufw", G_FILE_TEST_EXISTS)) {
+        gtk_box_pack_start(GTK_BOX(box), info_label(_("The firewall program (ufw) is not installed.")), FALSE, FALSE, 0);
+        return;
+    }
+    g_free(ufw);
+    gboolean on = firewall_enabled();
+    GtkWidget *l, *g = nema_group_new(_("Firewall"), &l), *bt = gtk_button_new_with_label(on ? _("Turn off") : _("Turn on"));
+    gtk_box_pack_start(GTK_BOX(box), g, FALSE, FALSE, 0);
+    g_signal_connect(bt, "clicked", G_CALLBACK(on_firewall_toggle), lv);
+    nema_add(l, on ? _("The firewall is on.") : _("The firewall is off."), NULL, bt);
+}
+GtkWidget *nema_page_firewall(NemaCore *core) { return live_page(core, "firewall", _("Firewall"), fill_firewall); }
+
+/* --------------------------- Snapshots, tools --------------------------- */
+static void on_snapshot_done(GObject *src, GAsyncResult *res, gpointer button) {
+    GError *e = NULL;
+    if (g_subprocess_wait_check_finish(G_SUBPROCESS(src), res, &e)) nema_ui_toast(_("Snapshot created"), FALSE); else report(&e);
+    gtk_widget_set_sensitive(GTK_WIDGET(button), TRUE);
+    g_object_unref(button);
+}
+static void on_snapshot_create(GtkButton *b, gpointer data) {
+    GError *e = NULL;
+    GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, &e, "pkexec", "timeshift", "--create", "--scripted", "--comments", "Nema", NULL);
+    if (!p) { report(&e); return; }
+    gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
+    g_subprocess_wait_check_async(p, NULL, on_snapshot_done, g_object_ref(b));
+    g_object_unref(p);
+}
+static void on_run(GtkButton *b, gpointer command) {
+    GError *e = NULL;
+    if (!g_spawn_command_line_async(command, &e)) report(&e);
+}
+/* a button that runs a command, disabled with a hint when the program is missing */
+static void add_command(GtkWidget *list, const char *title, const char *program, const char *command) {
+    char *found = g_find_program_in_path(program);
+    GtkWidget *bt = gtk_button_new_with_label(_("Open"));
+    char *hint = found ? NULL : g_strdup_printf(_("%s is not installed"), program);
+    g_signal_connect(bt, "clicked", G_CALLBACK(on_run), (gpointer)command);
+    gtk_widget_set_sensitive(bt, found != NULL);
+    nema_add(list, title, hint, bt);
+    g_free(hint); g_free(found);
+}
+static void fill_snapshots(GtkWidget *box, NemaCore *core) {
+    GtkWidget *l, *g = nema_group_new(_("System snapshots"), &l);
+    char *found = g_find_program_in_path("timeshift");
+    GtkWidget *bt = gtk_button_new_with_label(_("Create"));
+    gtk_box_pack_start(GTK_BOX(box), g, FALSE, FALSE, 0);
+    g_signal_connect(bt, "clicked", G_CALLBACK(on_snapshot_create), NULL);
+    gtk_widget_set_sensitive(bt, found != NULL);
+    nema_add(l, _("Create a snapshot now"), NULL, bt);
+    add_command(l, _("Restore or manage snapshots"), "timeshift-launcher", "timeshift-launcher");
+    g_free(found);
+}
+static void fill_extratools(GtkWidget *box, NemaCore *core) {
+    GtkWidget *l, *g = nema_group_new(_("Tools"), &l);
+    gtk_box_pack_start(GTK_BOX(box), g, FALSE, FALSE, 0);
+    add_command(l, _("Record screen"), "hsr", "hsr");
+    add_command(l, _("Emoji (copy to clipboard)"), "rofimoji", "rofimoji --action copy");
+}
+GtkWidget *nema_page_snapshots(NemaCore *core) { return live_page(core, "snapshots", _("System snapshots"), fill_snapshots); }
+GtkWidget *nema_page_extratools(NemaCore *core) { return live_page(core, "tools", _("Tools"), fill_extratools); }
+
 /* ------------------------------ About ------------------------------ */
 static const char *about_label(const char *k) {
     if (!strcmp(k, "os")) return _("System");
