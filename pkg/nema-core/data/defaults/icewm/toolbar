@@ -3,5 +3,5 @@
 prog "  Nema  " - nema-start
 prog "Terminal" utilities-terminal nema-open terminal
 prog "Files" system-file-manager nema-open files
-prog "Compress" package-x-generic hel-compress
+prog "Compress" package-x-generic hel-gui
 prog "HPI" applications-system hpi

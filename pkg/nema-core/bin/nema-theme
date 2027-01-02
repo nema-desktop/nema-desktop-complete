@@ -32,11 +32,15 @@ apply() { # apply <light|dark>
     if [ "$mode" = light ]; then th="NemaLight/default.theme"; dark=0; ptheme=light
     else th="Nema/default.theme"; dark=1; ptheme=nema; fi
     printf 'Theme="%s"\n' "$th" >"$conf/icewm/theme"
-    for v in gtk-3.0 gtk-4.0; do
-        set_ini_key "$cfg/$v/settings.ini" gtk-application-prefer-dark-theme "$dark"
+    for gtkdir in gtk-3.0 gtk-4.0; do
+        set_ini_key "$cfg/$gtkdir/settings.ini" gtk-application-prefer-dark-theme "$dark"
+        # "Something-dark" stays dark whatever the switch says: drop the suffix for light
+        [ "$mode" = light ] && sed -i 's/^\(gtk-theme-name *=.*\)-[Dd]ark *$/\1/' "$cfg/$gtkdir/settings.ini"
     done
     if [ -f "$conf/panel.conf" ]; then
-        if grep -q '^ *theme *=' "$conf/panel.conf"; then
+        if grep -Eq '^ *theme *= *(nord|dark) *$' "$conf/panel.conf"; then
+            : # a panel style chosen by the user is kept
+        elif grep -q '^ *theme *=' "$conf/panel.conf"; then
             sed -i "s|^ *theme *=.*|theme = $ptheme|" "$conf/panel.conf"
         else
             printf 'theme = %s\n' "$ptheme" >>"$conf/panel.conf"

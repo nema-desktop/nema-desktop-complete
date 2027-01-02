@@ -13,7 +13,7 @@ menuprog "Applications" applications-other nema-appmenu
 separator
 menu "Helwan Tools" applications-system {
     prog "HPI" applications-system hpi
-    prog "Helwan Compress" package-x-generic hel-compress
+    prog "Helwan Compress" package-x-generic hel-gui
 }
 menu "Nema" preferences-desktop {
     prog "Files as Administrator" dialog-password nema-admin files

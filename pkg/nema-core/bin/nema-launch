@@ -49,6 +49,11 @@ prepare_config() {
     done
 
     chmod 0755 "$NEMA_CONF/icewm/startup" 2>/dev/null
+    # Older defaults named the packages (hsr, hel-compress) instead of their window programs
+    for f in "$NEMA_CONF"/icewm/keys "$NEMA_CONF"/icewm/menu "$NEMA_CONF"/icewm/toolbar; do
+        [ -w "$f" ] && sed -i -e 's/\("Super+Alt+r"[[:space:]]*\)hsr[[:space:]]*$/\1hel-recorder/' \
+            -e 's/\(package-x-generic \)hel-compress[[:space:]]*$/\1hel-gui/' "$f"
+    done
     # After an upgrade: add the new default shortcuts to the user's keys file, drop a stale theme copy
     # (also when a package update ships new shortcuts under the same version number)
     KEYS_SUM="$(cksum <"$NEMA_SHARE/defaults/icewm/keys" 2>/dev/null || true)"
@@ -96,6 +101,16 @@ NEMA_KBD_OPTIONS=""
 export NEMA_CONF NEMA_CACHE NEMA_SHARE
 export ICEWM_PRIVCFG="$NEMA_CONF/icewm"
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Nema:IceWM}"
+# GTK_THEME would override the light/dark choice in every program
+unset GTK_THEME
+# Flatpak applications appear in the menus even if the login shell did not add their folders
+for d in "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share" /var/lib/flatpak/exports/share; do
+    case ":${XDG_DATA_DIRS:=/usr/local/share:/usr/share}:" in
+        *":$d:"*) ;;
+        *) [ -d "$d" ] && XDG_DATA_DIRS="$d:$XDG_DATA_DIRS" ;;
+    esac
+done
+export XDG_DATA_DIRS
 export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-nema-desktop}"
 
 # A component that provides the taskbar (the Nema panel) replaces IceWM's taskbar.
