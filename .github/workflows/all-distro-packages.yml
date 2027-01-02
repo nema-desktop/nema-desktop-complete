@@ -1,4 +1,4 @@
-name: all-distro-packages.yml
+name: all-distro-packages-build.yml
 on:
   push:
     tags: ['v*']
