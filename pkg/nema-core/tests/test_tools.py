@@ -221,7 +221,7 @@ class ThemeFiles(unittest.TestCase):
 class Keys(unittest.TestCase):
     def test_no_duplicate_shortcuts_and_commands_exist(self):
         seen = {}
-        bins = set(os.listdir(BIN)) | {f[:-2] for f in os.listdir(C_SOURCES) if f.endswith(".c")} | {"icewm", "nema-start", "hsr", "rofimoji"}  # external programs
+        bins = set(os.listdir(BIN)) | {f[:-2] for f in os.listdir(C_SOURCES) if f.endswith(".c")} | {"icewm", "nema-start", "hel-recorder", "rofimoji"}  # external programs
         for line in open(os.path.join(DATA, "defaults", "icewm", "keys")):
             m = re.match(r'\s*key\s+"([^"]+)"\s+(\S+)', line)
             if not m:
