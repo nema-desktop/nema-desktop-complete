@@ -23,7 +23,6 @@ GtkWidget *nema_page_appearance(NemaCore *core) {
 
     g = nema_group_new(_("Fonts"), &list);
     add(list, _("Interface font"), NULL, nema_bind_font(core, "appearance.font.interface"));
-    add(list, _("Document font"), NULL, nema_bind_font(core, "appearance.font.document"));
     add(list, _("Monospace font"), NULL, nema_bind_font(core, "appearance.font.monospace"));
     add(list, _("Window title font"), NULL, nema_bind_font(core, "appearance.font.titlebar"));
     add(list, _("Text scaling"), _("Makes all text larger or smaller"), nema_bind_spin(core, "appearance.font.scale", 0.05, 2));

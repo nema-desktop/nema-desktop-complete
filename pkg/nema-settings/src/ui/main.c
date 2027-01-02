@@ -14,7 +14,6 @@ static const NemaPageDef PAGES[] = {
     {"shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic", N_("Shortcuts"), nema_page_shortcuts},
     {"power", "battery-symbolic", N_("Power and time"), nema_page_power},
     {"users", "system-users-symbolic", N_("Users"), nema_page_users},
-    {"software", "system-software-install-symbolic", N_("Software"), nema_page_software},
     {"a11y", "preferences-desktop-accessibility-symbolic", N_("Accessibility"), nema_page_a11y},
     {"corners", "input-mouse-symbolic", N_("Hot corners"), nema_page_corners},
     {"firewall", "security-high-symbolic", N_("Firewall"), nema_page_firewall},
@@ -128,6 +127,16 @@ static void on_report_clicked(GtkButton *b, gpointer d) {
     }
 }
 
+/* the dark/light choice must also show in this window at once */
+static void follow_mode(NemaCore *core) {
+    char *mode = nema_core_get_text(core, "appearance.theme.mode");
+    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", !g_strcmp0(mode, "dark"), NULL);
+    g_free(mode);
+}
+static void on_mode_changed(NemaCore *core, const char *id, GVariant *v, gpointer d) {
+    if (!g_strcmp0(id, "appearance.theme.mode")) follow_mode(core);
+}
+
 static void activate(GApplication *app, gpointer d) {
     GtkWidget *win, *hb, *outer, *main_box, *sw, *overlay, *search_btn;
     GtkCssProvider *css = gtk_css_provider_new();
@@ -140,6 +149,8 @@ static void activate(GApplication *app, gpointer d) {
     g_core = nema_core_new(NULL);
     nema_core_watch(g_core);
     nema_ui_init(g_core);
+    nema_core_connect_changed(g_core, on_mode_changed, NULL);
+    follow_mode(g_core);
 
     win = gtk_application_window_new(GTK_APPLICATION(app));
     gtk_window_set_default_size(GTK_WINDOW(win), 1000, 700);

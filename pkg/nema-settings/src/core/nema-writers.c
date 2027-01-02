@@ -260,7 +260,7 @@ static gboolean save_in_nema_wallpaper(const char *img, const char *mode, const 
     char *s[] = {"nema-wallpaper", "--solid", strcmp(mode, "none") ? "off" : "on", NULL};
     gboolean colored = run(c, NULL);
     if (!strcmp(mode, "none")) return run(s, NULL) && colored;
-    if (!*img) return FALSE;              /* only the colour changed: keep the saved picture */
+    if (!*img) return run(s, NULL) && colored; /* no new picture: keep the saved one */
     for (guint i = 0; i < G_N_ELEMENTS(modes); i++) if (!strcmp(mode, modes[i][0])) fm = modes[i][1];
     char *a[] = {"nema-wallpaper", "--apply", (char *)img, "--mode", (char *)fm, NULL};
     run(s, NULL);                         /* may fail if the old picture is gone: still apply */
@@ -277,7 +277,10 @@ static gboolean w_wallpaper(NemaCore *core, const char *key, const char *text) {
     gboolean scaled_m = !strcmp(mode, "zoom") || !strcmp(mode, "scaled") || !strcmp(mode, "stretched") || !strcmp(mode, "spanned") || !strcmp(mode, "wallpaper");
     gboolean center = !strcmp(mode, "centered"), ok, live = FALSE;
     char *q;
-    q = g_strdup_printf("\"%s\"", (*img && strcmp(mode, "none")) ? img : ""); ok = icewm_set("DesktopBackgroundImage", q); g_free(q);
+    ok = TRUE;
+    if (*img || !strcmp(mode, "none")) {   /* an empty choice must not erase the current picture */
+        q = g_strdup_printf("\"%s\"", strcmp(mode, "none") ? img : ""); ok = icewm_set("DesktopBackgroundImage", q); g_free(q);
+    }
     ok &= icewm_set("DesktopBackgroundScaled", scaled_m ? "1" : "0");
     ok &= icewm_set("DesktopBackgroundCenter", center ? "1" : "0");
     q = g_strdup_printf("\"%s\"", *col ? col : "#233448"); ok &= icewm_set("DesktopBackgroundColor", q); g_free(q);
@@ -289,7 +292,7 @@ static gboolean w_wallpaper(NemaCore *core, const char *key, const char *text) {
             char *a2[] = {"hsetroot", center ? "-center" : "-fill", img, NULL};
             char *a3[] = {"xwallpaper", center ? "--center" : "--zoom", img, NULL};
             live = run(a1, NULL) || run(a2, NULL) || run(a3, NULL);
-        } else {
+        } else if (!strcmp(mode, "none")) {
             char *a[] = {"xsetroot", "-solid", *col ? col : "#233448", NULL};
             live = run(a, NULL);
         }
@@ -351,7 +354,9 @@ static gboolean w_gtkcss(NemaCore *core, const char *key, const char *text) {
         b = strstr(old, CSS_BEGIN); e = b ? strstr(b, CSS_END) : NULL;
         if (b && e) { *b = 0; keep = g_strconcat(old, e + strlen(CSS_END) + (e[strlen(CSS_END)] == '\n'), NULL); }
         else keep = g_strdup(old);
-        out = g_strdup_printf("%s%s\n@define-color accent_color %s;\n@define-color accent_bg_color %s;\n@define-color theme_selected_bg_color %s;\n%s\n",
+        out = g_strdup_printf("%s%s\n@define-color accent_color %s;\n@define-color accent_bg_color %s;\n@define-color theme_selected_bg_color %s;\n"
+                              "selection, *:selected, switch:checked, progressbar progress, scale highlight, check:checked, radio:checked {\n"
+                              "  background-image: none; background-color: @accent_bg_color; border-color: @accent_bg_color; }\n%s\n",
                               keep, CSS_BEGIN, hex, hex, hex, CSS_END);
         if (write_file(path, out)) any = TRUE;
         g_free(out); g_free(keep); g_free(old); g_free(path);

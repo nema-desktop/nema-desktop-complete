@@ -338,7 +338,7 @@ static void fill_snapshots(GtkWidget *box, NemaCore *core) {
 static void fill_extratools(GtkWidget *box, NemaCore *core) {
     GtkWidget *l, *g = nema_group_new(_("Tools"), &l);
     gtk_box_pack_start(GTK_BOX(box), g, FALSE, FALSE, 0);
-    add_command(l, _("Record screen"), "hsr", "hsr");
+    add_command(l, _("Record screen"), "hel-recorder", "hel-recorder");
     add_command(l, _("Emoji (copy to clipboard)"), "rofimoji", "rofimoji --action copy");
 }
 GtkWidget *nema_page_snapshots(NemaCore *core) { return live_page(core, "snapshots", _("System snapshots"), fill_snapshots); }

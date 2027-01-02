@@ -12,7 +12,8 @@ static const NemaTarget T_GTK[] = {{"gtk", "gtk-theme-name", NULL}, {"xsettings"
 static const NemaTarget T_ICONS[] = {{"gtk", "gtk-icon-theme-name", NULL}, {"xsettings", "s:Net/IconThemeName", NULL}, E};
 static const NemaTarget T_CURSOR[] = {{"gtk", "gtk-cursor-theme-name", NULL}, {"xsettings", "s:Gtk/CursorThemeName", NULL}, {"xrdb", "Xcursor.theme", NULL}, E};
 static const NemaTarget T_CURSOR_SIZE[] = {{"gtk", "gtk-cursor-theme-size", NULL}, {"xsettings", "i:Gtk/CursorThemeSize", NULL}, {"xrdb", "Xcursor.size", NULL}, E};
-static const NemaTarget T_ACCENT[] = {{"gtkcss", "accent", NULL}, E};
+static const NemaTarget T_ACCENT[] = {{"gtkcss", "accent", NULL},
+    {"panel", "accent_color", "blue=3584e4,teal=2190a4,green=3a944a,yellow=c88800,orange=ed5b00,red=e62d42,pink=d56199,purple=9141ac,slate=6f8396"}, E};
 static const NemaTarget T_F_UI[] = {{"gtk", "gtk-font-name", NULL}, {"xsettings", "s:Gtk/FontName", NULL}, {"fontconfig", "interface", NULL}, E};
 static const NemaTarget T_F_MONO[] = {{"fontconfig", "monospace", NULL}, E};
 static const NemaTarget T_F_TITLE[] = {{"icewm", "TitleFontNameXft", NULL}, E};
@@ -29,7 +30,7 @@ static const NemaTarget T_ANIM[] = {{"gtk", "gtk-enable-animations", NULL}, {"xs
 
 const NemaKeyDef nema_keys_appearance[] = {
     /* id, type, kind, default, min, max, choices, targets */
-    {"appearance.theme.mode", NEMA_VALUE_STRING, NEMA_KIND_CHOICE, "light", 0, 0, "light|dark", T_MODE},
+    {"appearance.theme.mode", NEMA_VALUE_STRING, NEMA_KIND_CHOICE, "dark", 0, 0, "light|dark", T_MODE},
     {"appearance.theme.gtk", NEMA_VALUE_STRING, NEMA_KIND_THEME_GTK, "Adwaita", 0, 0, NULL, T_GTK},
     {"appearance.theme.icons", NEMA_VALUE_STRING, NEMA_KIND_THEME_ICON, "Adwaita", 0, 0, NULL, T_ICONS},
     {"appearance.theme.cursor", NEMA_VALUE_STRING, NEMA_KIND_THEME_CURSOR, "Adwaita", 0, 0, NULL, T_CURSOR},

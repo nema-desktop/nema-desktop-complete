@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- The theme mode now defaults to dark, matching the desktop (Light could not be picked before).
+- Changing the background colour or mode no longer erases the current picture.
+- A chosen "dark" or "nord" panel style is kept when the theme mode changes.
+- The accent colour now reaches the panel and adds GTK selection/switch rules.
+- The Settings window follows the dark/light choice at once.
+- Removed the "Document font" row: nothing read it.
+
 ## 0.3.1
 
 - Fixed the build: a stale `src/ui/page-planned.c` defined five page functions a second time and the link failed.

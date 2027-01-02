@@ -337,6 +337,17 @@ GVariant *nema_core_get(NemaCore *core, const char *id) {
     const NemaKeyDef *d = nema_core_lookup(core, id);
     GVariant *v;
     if (!d) return NULL;
+    /* the panel and shortcuts switch dark/light through nema-theme: its file is the truth */
+    if (!strcmp(id, "appearance.theme.mode")) {
+        char *dir = g_path_get_dirname(core->path), *p = g_build_filename(dir, "theme-mode", NULL), *mode = NULL;
+        v = NULL;
+        if (g_file_get_contents(p, &mode, NULL, NULL)) {
+            g_strstrip(mode);
+            if (!strcmp(mode, "light") || !strcmp(mode, "dark")) v = parse_text(d, mode, NULL);
+        }
+        g_free(dir); g_free(p); g_free(mode);
+        if (v) return v;
+    }
     v = read_stored(core, core->kf, d);
     return v ? v : parse_text(d, d->def, NULL);
 }
