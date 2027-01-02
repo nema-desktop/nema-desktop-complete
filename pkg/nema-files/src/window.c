@@ -1449,7 +1449,7 @@ static void on_sidebar_drop(GtkPlacesSidebar *s, GObject *dest, gpointer list, G
     if (g_file_has_uri_scheme(G_FILE(dest), "trash"))
         nf_ops_start(GTK_WINDOW(w->window), NF_TRASH, files, NULL);
     else if (action & (GDK_ACTION_COPY | GDK_ACTION_MOVE))
-        nf_ops_start(GTK_WINDOW(w->window), action & GDK_ACTION_MOVE ? NF_MOVE : NF_COPY, files, G_FILE(dest));
+        nf_ops_start(GTK_WINDOW(w->window), nf_drop_kind(action, nf_shift_held(w->window), files, G_FILE(dest)), files, G_FILE(dest));
     g_list_free(files);
 }
 
@@ -2022,6 +2022,13 @@ void nf_window_open_folder(GtkWidget *from, GFile *dir)
     nf_window_new(gtk_window_get_application(GTK_WINDOW(gtk_widget_get_toplevel(from))), dir);
 }
 
+static gboolean maximize_once(GtkWidget *window, GdkEvent *e, gpointer data)
+{
+    gtk_window_maximize(GTK_WINDOW(window));
+    g_signal_handlers_disconnect_by_func(window, maximize_once, data);
+    return FALSE;
+}
+
 void nf_window_new(GtkApplication *app, GFile *dir)
 {
     NfSettings *cfg = nf_settings();
@@ -2032,9 +2039,20 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     w->hidden = cfg->hidden;
     w->window = gtk_application_window_new(app);
     g_object_set_data_full(G_OBJECT(w->window), "nf-win", w, g_free);
-    gtk_window_set_default_size(GTK_WINDOW(w->window), cfg->width, cfg->height);
-    if (cfg->maximized)
-        gtk_window_maximize(GTK_WINDOW(w->window));
+    /* The remembered size can be the whole screen (a maximized window reports it before its
+     * state changes); "restore" would then give a full-screen window. Keep it clearly smaller. */
+    GdkDisplay *display = gtk_widget_get_display(w->window);
+    GdkMonitor *monitor = gdk_display_get_primary_monitor(display);
+    if (!monitor) monitor = gdk_display_get_monitor(display, 0);
+    if (monitor) {
+        GdkRectangle area;
+        gdk_monitor_get_workarea(monitor, &area);
+        w->width = MIN(w->width, area.width * 3 / 4);
+        w->height = MIN(w->height, area.height * 3 / 4);
+    }
+    gtk_window_set_default_size(GTK_WINDOW(w->window), w->width, w->height);
+    if (cfg->maximized)     /* after mapping, so the window manager knows the size to restore to */
+        g_signal_connect(w->window, "map-event", G_CALLBACK(maximize_once), NULL);
     gtk_window_set_icon_name(GTK_WINDOW(w->window), "system-file-manager");
 
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);

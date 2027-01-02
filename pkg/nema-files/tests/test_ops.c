@@ -90,6 +90,25 @@ static void activate(GApplication *app, int *status)
     *status = g_test_run();
     g_application_release(app);
 }
+static void test_drop_kind(void)
+{
+    GFile *here = g_file_new_for_path(root);
+    GList *files = g_list_prepend(NULL, here);
+    const GdkDragAction both = GDK_ACTION_COPY | GDK_ACTION_MOVE;
+    g_assert_cmpint(nf_drop_kind(GDK_ACTION_MOVE, FALSE, files, here), ==, NF_MOVE);
+    g_assert_cmpint(nf_drop_kind(GDK_ACTION_COPY, FALSE, files, here), ==, NF_COPY);
+    if (other) {          /* a plain drag to another filesystem must keep the original */
+        GFile *there = g_file_new_for_path(other);
+        g_assert_cmpint(nf_drop_kind(GDK_ACTION_MOVE, FALSE, files, there), ==, NF_COPY);
+        g_assert_cmpint(nf_drop_kind(both, FALSE, files, there), ==, NF_COPY);
+        g_assert_cmpint(nf_drop_kind(GDK_ACTION_MOVE, TRUE, files, there), ==, NF_MOVE);
+        g_object_unref(there);
+    } else {
+        g_test_skip("no second filesystem");
+    }
+    g_list_free(files);
+    g_object_unref(here);
+}
 int main(int argc, char **argv)
 {
     gtk_test_init(&argc, &argv, NULL);
@@ -101,6 +120,7 @@ int main(int argc, char **argv)
     g_setenv("XDG_DATA_HOME", root, TRUE);
     nf_conflict_hook = replace;
     g_test_add_func("/ops/delete", test_delete);
+    g_test_add_func("/ops/drop-kind", test_drop_kind);
     g_test_add_func("/ops/move", test_move);
     g_test_add_func("/ops/move-other-disk", test_move_other_disk);
     g_test_add_func("/ops/move-replace", test_move_replace);

@@ -1,6 +1,6 @@
 [Action]
 Name=Compress with Hel Compress
 Name[ar]=ضغط بواسطة Hel Compress
-Exec=hel-compress %F
+Exec=hel-fm-action compress-gui %F
 Selection=any
-TryExec=hel-compress
+TryExec=hel-fm-action

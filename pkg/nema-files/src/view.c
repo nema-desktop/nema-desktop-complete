@@ -1130,6 +1130,14 @@ static void stop_autoscroll(NfView *v)
     }
 }
 
+gboolean nf_shift_held(GtkWidget *w)
+{
+    GdkModifierType mods = 0;
+    GdkSeat *seat = gdk_display_get_default_seat(gtk_widget_get_display(w));
+    gdk_window_get_device_position(gtk_widget_get_window(w), gdk_seat_get_pointer(seat), NULL, NULL, &mods);
+    return (mods & GDK_SHIFT_MASK) != 0;
+}
+
 GdkDragAction nf_drag_action(GtkWidget *w, GdkDragContext *ctx)
 {
     GdkDragAction avail = gdk_drag_context_get_actions(ctx);
@@ -1196,7 +1204,7 @@ static void on_drag_data_received(GtkWidget *w, GdkDragContext *ctx, int x, int 
             files = g_list_prepend(files, g_file_new_for_uri(uris[i]));
         files = g_list_reverse(files);
         nf_ops_start(GTK_WINDOW(gtk_widget_get_toplevel(v->stack)),
-                     act & GDK_ACTION_MOVE ? NF_MOVE : NF_COPY, files, dest);
+                     nf_drop_kind(act, nf_shift_held(w), files, dest), files, dest);
         g_list_free_full(files, g_object_unref);
         ok = TRUE;
     }

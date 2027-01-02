@@ -980,3 +980,26 @@ static void run_entry(GtkWindow *parent, NfOpKind kind)
 
 void nf_ops_undo(GtkWindow *parent) { run_entry(parent, NF_UNDO); }
 void nf_ops_redo(GtkWindow *parent) { run_entry(parent, NF_REDO); }
+
+/* ------------------------------------------------------ drag and drop */
+
+static char *fs_id(GFile *f, GFileQueryInfoFlags flags) {
+    GFileInfo *i = g_file_query_info(f, "id::filesystem", flags, NULL, NULL);
+    char *id = i ? g_strdup(g_file_info_get_attribute_string(i, "id::filesystem")) : NULL;
+    g_clear_object(&i);
+    return id;
+}
+
+NfOpKind nf_drop_kind(GdkDragAction act, gboolean force_move, GList *files, GFile *dest) {
+    if (!(act & GDK_ACTION_MOVE)) return NF_COPY;
+    if (force_move) return NF_MOVE;
+    char *to = fs_id(dest, G_FILE_QUERY_INFO_NONE);
+    NfOpKind kind = to ? NF_MOVE : NF_COPY;       /* when in doubt, keep the original */
+    for (GList *l = files; l && kind == NF_MOVE; l = l->next) {
+        char *from = fs_id(l->data, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS);
+        if (g_strcmp0(from, to)) kind = NF_COPY;
+        g_free(from);
+    }
+    g_free(to);
+    return kind;
+}

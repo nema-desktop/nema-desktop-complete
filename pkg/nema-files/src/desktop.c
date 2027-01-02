@@ -1044,7 +1044,7 @@ static gboolean on_drag_drop(GtkWidget *w, GdkDragContext *ctx, int x, int y, gu
         else if (over->special == SPECIAL_TRASH)
             nf_ops_start(GTK_WINDOW(d->win), NF_TRASH, files, NULL);
         else
-            nf_ops_start(GTK_WINDOW(d->win), act == GDK_ACTION_COPY ? NF_COPY : NF_MOVE, files, over->file);
+            nf_ops_start(GTK_WINDOW(d->win), nf_drop_kind(act, nf_shift_held(w), files, over->file), files, over->file);
         g_list_free_full(files, g_object_unref);
         d->drop_target = NULL;
         gtk_drag_finish(ctx, TRUE, FALSE, time);
@@ -1080,7 +1080,7 @@ static void on_drag_received(GtkWidget *w, GdkDragContext *ctx, int x, int y, Gt
         if (over && over->special == SPECIAL_TRASH)
             nf_ops_start(GTK_WINDOW(d->win), NF_TRASH, files, NULL);
         else
-            nf_ops_start(GTK_WINDOW(d->win), act == GDK_ACTION_COPY ? NF_COPY : NF_MOVE, files, dest);
+            nf_ops_start(GTK_WINDOW(d->win), nf_drop_kind(act, nf_shift_held(w), files, dest), files, dest);
         g_list_free_full(files, g_object_unref);
         ok = TRUE;
     }

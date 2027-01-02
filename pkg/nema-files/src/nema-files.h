@@ -32,6 +32,10 @@ typedef enum { NF_COPY, NF_MOVE, NF_TRASH, NF_DELETE, NF_RESTORE, NF_UNDO, NF_RE
 typedef enum { NF_C_SKIP, NF_C_BOTH, NF_C_REPLACE, NF_C_CANCEL } NfConflict;
 
 /* files: list of GFile* (copied). dest is used by NF_COPY and NF_MOVE only. */
+/* What a drop does: a plain drag moves only within one filesystem and copies across them.
+ * force_move: the user holds Shift. */
+NfOpKind nf_drop_kind(GdkDragAction act, gboolean force_move, GList *files, GFile *dest);
+gboolean nf_shift_held(GtkWidget *w);
 void nf_ops_start(GtkWindow *parent, NfOpKind kind, GList *files, GFile *dest);
 
 /* undo: the last copy, move, trash, restore, rename or create */
