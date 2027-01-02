@@ -1,4 +1,4 @@
-name: come-togather
+name: all-distro-gui-test.yml
 on:
   workflow_dispatch:
     inputs:
