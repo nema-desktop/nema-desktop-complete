@@ -128,13 +128,18 @@ out=$(gprop Scheduled); case "$out" in *"''"*) ok "CancelScheduled clears it";; 
 
 echo "# idle inhibit: org.freedesktop.ScreenSaver"
 wait_name org.freedesktop.ScreenSaver && ok "daemon provides org.freedesktop.ScreenSaver" || bad "no ScreenSaver service"
-out=$(ss Inhibit "'player'" "'playing video'"); case "$out" in *"uint32 1"*) ok "Inhibit returns a cookie";; *) bad "Inhibit: $out";; esac
+# gdbus exits right after its call and the daemon then drops the inhibit, so the
+# player is a process that stays connected until the checks are done
+$MOCK player > $T/player.log 2>&1 & PP=$!
+wait_in "uint32" $T/player.log 20
+out=$(cat $T/player.log); case "$out" in *"uint32 1"*) ok "Inhibit returns a cookie";; *) bad "Inhibit: $out";; esac
 out=$(gcall org.nema.Session1.IsIdleInhibited); case "$out" in *true*) ok "idle is inhibited";; *) bad "IsIdleInhibited: $out";; esac
 clearlog
 rc_is 0 "lock --if-not-inhibited skips while inhibited" $BIN lock --if-not-inhibited
 notlogged LockSession "no lock while video is playing"
 ss UnInhibit 1 >/dev/null
 out=$(gcall org.nema.Session1.IsIdleInhibited); case "$out" in *false*) ok "UnInhibit releases";; *) bad "after UnInhibit: $out";; esac
+kill $PP; wait $PP 2>/dev/null
 rc_is 0 "lock --if-not-inhibited locks when nothing inhibits" $BIN lock --if-not-inhibited
 logged LockSession "lock reached logind (no desktop locker, no self-loop)"
 ss Inhibit "'crashy'" "'x'" >/dev/null; sleep 5

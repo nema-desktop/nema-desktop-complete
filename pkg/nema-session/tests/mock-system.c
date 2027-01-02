@@ -3,6 +3,9 @@
  *   mock-system consolekit    org.freedesktop.ConsoleKit
  *   mock-system dm            org.freedesktop.DisplayManager (LightDM style)
  *   mock-system gdm           org.gnome.DisplayManager
+ * and one fake application:
+ *   mock-system player        asks the ScreenSaver service to Inhibit, prints the
+ *                             reply and stays connected (like a playing video)
  * Every call is appended to $MOCK_LOG. With MOCK_INHIBIT=1 logind reports a
  * blocking "shutdown" inhibitor. */
 #include <gio/gio.h>
@@ -140,9 +143,34 @@ static void on_bus(GDBusConnection *c, const char *name, gpointer u)
     }
 }
 
+/* The daemon drops the inhibit of an application that left the bus, so the
+ * connection has to stay open for as long as the test needs the inhibit. */
+static int player(void)
+{
+    GError *e = NULL;
+    GDBusConnection *c = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &e);
+    GVariant *r = c ? g_dbus_connection_call_sync(c, "org.freedesktop.ScreenSaver",
+                          "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", "Inhibit",
+                          g_variant_new("(ss)", "player", "playing video"), G_VARIANT_TYPE("(u)"),
+                          G_DBUS_CALL_FLAGS_NONE, 5000, NULL, &e) : NULL;
+    if (!r) {
+        printf("%s\n", e->message);
+        g_error_free(e);
+        return 1;
+    }
+    char *s = g_variant_print(r, TRUE);
+    printf("%s\n", s);
+    fflush(stdout);
+    g_free(s);
+    g_variant_unref(r);
+    g_main_loop_run(g_main_loop_new(NULL, FALSE));
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) g_mode = argv[1];
+    if (!strcmp(g_mode, "player")) return player();
     const char *name = !strcmp(g_mode, "consolekit") ? "org.freedesktop.ConsoleKit" :
                        !strcmp(g_mode, "dm") ? "org.freedesktop.DisplayManager" :
                        !strcmp(g_mode, "gdm") ? "org.gnome.DisplayManager" : "org.freedesktop.login1";
