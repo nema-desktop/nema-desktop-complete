@@ -21,7 +21,7 @@ static const struct { const char *id, *ar, *en; const char *command[4]; } action
     { "desktop", "إظهار سطح المكتب", "Show desktop", { "wmctrl", "-k", "on" } },
     { "lock", "قفل الشاشة", "Lock screen", { "nema-lock" } },
     { "shot", "لقطة شاشة", "Screenshot", { "nema-screenshot" } },
-    { "record", "تصوير فيديو", "Record screen", { "hsr" } },
+    { "record", "تصوير فيديو", "Record screen", { "hel-recorder" } },
     { "emoji", "إيموجي", "Emoji", { "rofimoji" } },
     { "tasks", "مدير المهام", "Task manager", { "nema-taskmgr" } },
 };

@@ -31,7 +31,7 @@ static void show(const char *text, gboolean ar)
         return;
     }
     if (strcmp(g_strstrip(out), "open") == 0) {
-        const char *software[] = { "nema-settings", "--page", "software", NULL };
+        const char *software[] = { "nema-software", NULL };
 
         nema_spawn_detached(software);
     }
