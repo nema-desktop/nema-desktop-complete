@@ -8,7 +8,7 @@
 #
 pkgname=nema
 pkgver=0.0.1beta1
-pkgrel=11
+pkgrel=20
 # epoch=1   # uncomment only if 2.0.0 was ever given to users
 options=('!debug')
 pkgdesc="Nema Desktop Environment: IceWM-based desktop with its own panel, start menu, files, settings and session tools"
@@ -35,7 +35,7 @@ depends=(
     # a terminal that always exists (hel-terminal is used first when installed)
     'xterm'
     # screen recording, emoji, firewall, system snapshots
-    'ffmpeg' 'noto-fonts-emoji' 'ufw' 'rofi' 'rofimoji'
+    'brightnessctl' 'ffmpeg' 'noto-fonts-emoji' 'ufw' 'rofi' 'rofimoji'
     # default applications
     'geany' 'imv' 'zathura' 'zathura-pdf-mupdf' 'mpv' 'cups' 'system-config-printer' 'power-profiles-daemon'
 )
@@ -48,7 +48,6 @@ optdepends=(
     'hel-compress: Helwan Compress, in the file manager and the menus'
     'hpi: Helwan package installer, in the menus'
     'feh: wallpaper on first login without Nema Wallpaper'
-    'brightnessctl: brightness keys'
     'alsa-utils: volume keys without PulseAudio or PipeWire'
     'libxinerama: multi-monitor support'
     'gvfs-mtp: Android phones in the file manager'
